@@ -156,7 +156,8 @@ fun ExpenseTrackerApp(
                 AddTransactionScreen(
                     viewModel = addTransactionViewModel,
                     onBack = exitAddTransaction,
-                    onSuccess = exitAddTransaction
+                    onSuccess = exitAddTransaction,
+                    onAddAccount = { navigateToTopLevel(AppRoutes.ACCOUNTS) }
                 )
             }
         }

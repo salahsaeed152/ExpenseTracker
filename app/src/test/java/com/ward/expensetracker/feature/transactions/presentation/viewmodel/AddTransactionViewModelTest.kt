@@ -71,6 +71,7 @@ class AddTransactionViewModelTest {
     @Test
     fun startsLoadingAndObservesActiveAccountsAndCategoriesIndependently() = runTest(dispatcher) {
         val viewModel = viewModel()
+        assertEquals(TransactionFormType.EXPENSE, viewModel.uiState.value.form.type)
         assertTrue(viewModel.uiState.value.isLoadingAccounts)
         assertTrue(viewModel.uiState.value.isLoadingCategories)
         runCurrent()
@@ -103,6 +104,7 @@ class AddTransactionViewModelTest {
         val viewModel = viewModel()
         runCurrent()
         viewModel.selectType(TransactionFormType.EXPENSE)
+        viewModel.selectSourceAccount("cash")
         viewModel.updateAmount("12.50")
 
         assertEquals(AddTransactionObservationError.Unexpected, viewModel.uiState.value.accountsObservationError)
@@ -210,7 +212,7 @@ class AddTransactionViewModelTest {
     }
 
     @Test
-    fun typeChangesPreserveOnlyCompatibleCategoryAndRelevantFields() = runTest(dispatcher) {
+    fun typeChangesPreserveAmountAndCompatibleCategoryAndRelevantFields() = runTest(dispatcher) {
         val viewModel = viewModel()
         observeDefaults(this)
         viewModel.selectCategory("income")
@@ -219,31 +221,48 @@ class AddTransactionViewModelTest {
         assertEquals("income", viewModel.uiState.value.form.categoryId)
 
         viewModel.updateAmount("9")
+        viewModel.updateNote("keep note")
         viewModel.selectType(TransactionFormType.EXPENSE)
         assertNull(viewModel.uiState.value.form.categoryId)
-        assertEquals("", viewModel.uiState.value.form.amountText)
+        assertEquals("9", viewModel.uiState.value.form.amountText)
+        assertEquals("keep note", viewModel.uiState.value.form.noteText)
         assertNull(viewModel.uiState.value.form.destinationAccountId)
 
         viewModel.selectCategory("expense")
         viewModel.selectType(TransactionFormType.TRANSFER)
         assertNull(viewModel.uiState.value.form.categoryId)
+        assertEquals("9", viewModel.uiState.value.form.amountText)
+        assertEquals("keep note", viewModel.uiState.value.form.noteText)
         assertEquals(emptyList<com.ward.expensetracker.feature.transactions.presentation.model.CategoryUiModel>(), viewModel.uiState.value.availableCategories)
+
+        viewModel.selectType(TransactionFormType.INCOME)
+        assertEquals("9", viewModel.uiState.value.form.amountText)
     }
 
     @Test
-    fun accountCurrencyChangesClearOnlyDependentFields() = runTest(dispatcher) {
+    fun accountCurrencyChangesPreserveAmountAndClearOnlyDependentRateFields() = runTest(dispatcher) {
         val viewModel = viewModel()
         observeDefaults(this)
         viewModel.selectType(TransactionFormType.EXPENSE)
         viewModel.selectSourceAccount("cash")
+        viewModel.selectCategory("expense")
+        viewModel.updateNote("Coffee")
         viewModel.updateAmount("4")
         viewModel.updateReportingRate("1")
-        viewModel.selectSourceAccount("bank") // same currency preserves both values
+        viewModel.selectSourceAccount("bank") // same currency preserves all values
         assertEquals("4", viewModel.uiState.value.form.amountText)
         assertEquals("1", viewModel.uiState.value.form.reportingRateText)
-        viewModel.selectSourceAccount("usd")
-        assertEquals("", viewModel.uiState.value.form.amountText)
+        assertEquals("expense", viewModel.uiState.value.form.categoryId)
+        assertEquals("Coffee", viewModel.uiState.value.form.noteText)
+        viewModel.selectSourceAccount("usd") // different currency preserves amount and unrelated fields
+        assertEquals("4", viewModel.uiState.value.form.amountText)
         assertEquals("", viewModel.uiState.value.form.reportingRateText)
+        assertEquals("expense", viewModel.uiState.value.form.categoryId)
+        assertEquals("Coffee", viewModel.uiState.value.form.noteText)
+        assertEquals(
+            "USD",
+            viewModel.uiState.value.accounts.first { it.id == viewModel.uiState.value.form.sourceAccountId }.currencyCode
+        )
 
         viewModel.selectType(TransactionFormType.TRANSFER)
         viewModel.selectSourceAccount("cash")
@@ -256,25 +275,33 @@ class AddTransactionViewModelTest {
         assertEquals("6", viewModel.uiState.value.form.receivedAmountText)
         assertEquals("0.6", viewModel.uiState.value.form.transferRateText)
         viewModel.selectSourceAccount("usd") // different currency, same-currency pair
-        assertEquals("", viewModel.uiState.value.form.amountText)
+        assertEquals("10", viewModel.uiState.value.form.amountText)
         assertEquals("", viewModel.uiState.value.form.receivedAmountText)
         assertEquals("", viewModel.uiState.value.form.transferRateText)
     }
 
     @Test
-    fun destinationCurrencyChangesClearIncomeAndTransferDestinationFieldsOnly() = runTest(dispatcher) {
+    fun destinationCurrencyChangesPreserveAmountAndClearRateFieldsOnly() = runTest(dispatcher) {
         val viewModel = viewModel()
         observeDefaults(this)
         viewModel.selectType(TransactionFormType.INCOME)
         viewModel.selectDestinationAccount("cash")
+        viewModel.selectCategory("income")
+        viewModel.updateNote("Salary")
         viewModel.updateAmount("8")
         viewModel.updateReportingRate("1")
         viewModel.selectDestinationAccount("bank")
         assertEquals("8", viewModel.uiState.value.form.amountText)
         assertEquals("1", viewModel.uiState.value.form.reportingRateText)
         viewModel.selectDestinationAccount("usd")
-        assertEquals("", viewModel.uiState.value.form.amountText)
+        assertEquals("8", viewModel.uiState.value.form.amountText)
         assertEquals("", viewModel.uiState.value.form.reportingRateText)
+        assertEquals("income", viewModel.uiState.value.form.categoryId)
+        assertEquals("Salary", viewModel.uiState.value.form.noteText)
+        assertEquals(
+            "USD",
+            viewModel.uiState.value.accounts.first { it.id == viewModel.uiState.value.form.destinationAccountId }.currencyCode
+        )
 
         viewModel.selectType(TransactionFormType.TRANSFER)
         viewModel.selectSourceAccount("cash")
@@ -289,63 +316,158 @@ class AddTransactionViewModelTest {
     }
 
     @Test
-    fun firstSourceSelectionClearsOnlyExistingSourceCurrencyFields() = runTest(dispatcher) {
-        val expenseViewModel = viewModel()
+    fun firstSourceSelectionEnablesAmountEntryAndPreservesUnrelatedFields() = runTest(dispatcher) {
+        val egpExpenseViewModel = viewModel()
         observeDefaults(this)
-        expenseViewModel.selectType(TransactionFormType.EXPENSE)
-        expenseViewModel.updateAmount("4")
-        expenseViewModel.updateReportingRate("50")
-        expenseViewModel.updateNote("keep note")
-        expenseViewModel.selectSourceAccount("usd")
+        assertFalse(egpExpenseViewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(AmountEntryRequirement.SELECT_ACCOUNT, egpExpenseViewModel.uiState.value.amountEntryRequirement)
+        egpExpenseViewModel.updateAmount("125.50")
+        egpExpenseViewModel.updateReportingRate("50")
+        egpExpenseViewModel.selectCategory("expense")
+        egpExpenseViewModel.updateNote("Groceries")
+        assertEquals("", egpExpenseViewModel.uiState.value.form.amountText)
+        assertEquals("", egpExpenseViewModel.uiState.value.form.reportingRateText)
 
-        assertEquals("", expenseViewModel.uiState.value.form.amountText)
-        assertEquals("", expenseViewModel.uiState.value.form.reportingRateText)
-        assertEquals("keep note", expenseViewModel.uiState.value.form.noteText)
+        egpExpenseViewModel.selectSourceAccount("cash")
+        assertTrue(egpExpenseViewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(AmountEntryRequirement.READY, egpExpenseViewModel.uiState.value.amountEntryRequirement)
+        egpExpenseViewModel.updateAmount("125.50")
+
+        assertEquals(TransactionFormType.EXPENSE, egpExpenseViewModel.uiState.value.form.type)
+        assertEquals("125.50", egpExpenseViewModel.uiState.value.form.amountText)
+        assertEquals("expense", egpExpenseViewModel.uiState.value.form.categoryId)
+        assertEquals("Groceries", egpExpenseViewModel.uiState.value.form.noteText)
+        assertEquals(
+            "EGP",
+            egpExpenseViewModel.uiState.value.accounts
+                .first { it.id == egpExpenseViewModel.uiState.value.form.sourceAccountId }
+                .currencyCode
+        )
 
         val transferViewModel = viewModel()
         observeDefaults(this)
         transferViewModel.selectType(TransactionFormType.TRANSFER)
-        transferViewModel.selectDestinationAccount("usd")
+        assertEquals(
+            AmountEntryRequirement.SELECT_BOTH_TRANSFER_ACCOUNTS,
+            transferViewModel.uiState.value.amountEntryRequirement
+        )
         transferViewModel.updateAmount("8")
-        transferViewModel.updateTransferRate("0.5")
         transferViewModel.updateReceivedAmount("4")
-        transferViewModel.selectSourceAccount("cash")
-
+        transferViewModel.updateTransferRate("0.5")
         assertEquals("", transferViewModel.uiState.value.form.amountText)
+        assertEquals("", transferViewModel.uiState.value.form.receivedAmountText)
         assertEquals("", transferViewModel.uiState.value.form.transferRateText)
+
+        transferViewModel.selectDestinationAccount("usd")
+        assertFalse(transferViewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(
+            AmountEntryRequirement.SELECT_SOURCE_ACCOUNT,
+            transferViewModel.uiState.value.amountEntryRequirement
+        )
+        transferViewModel.updateAmount("8")
+        assertEquals("", transferViewModel.uiState.value.form.amountText)
+
+        transferViewModel.selectSourceAccount("cash")
+        assertTrue(transferViewModel.uiState.value.isAmountEntryEnabled)
+        transferViewModel.updateAmount("8")
+        transferViewModel.updateReceivedAmount("4")
+        transferViewModel.updateTransferRate("0.5")
+        assertEquals("8", transferViewModel.uiState.value.form.amountText)
         assertEquals("4", transferViewModel.uiState.value.form.receivedAmountText)
+        assertEquals("0.5", transferViewModel.uiState.value.form.transferRateText)
     }
 
     @Test
-    fun firstDestinationSelectionClearsOnlyExistingDestinationCurrencyFields() = runTest(dispatcher) {
+    fun firstDestinationSelectionGatesIncomeAndTransferUntilRequiredAccountsAreSelected() = runTest(dispatcher) {
         val incomeViewModel = viewModel()
         observeDefaults(this)
         incomeViewModel.selectType(TransactionFormType.INCOME)
+        assertFalse(incomeViewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(AmountEntryRequirement.SELECT_ACCOUNT, incomeViewModel.uiState.value.amountEntryRequirement)
         incomeViewModel.updateAmount("4")
         incomeViewModel.updateReportingRate("50")
         incomeViewModel.updateNote("keep note")
-        incomeViewModel.selectDestinationAccount("usd")
-
         assertEquals("", incomeViewModel.uiState.value.form.amountText)
         assertEquals("", incomeViewModel.uiState.value.form.reportingRateText)
+        assertEquals("keep note", incomeViewModel.uiState.value.form.noteText)
+
+        incomeViewModel.selectDestinationAccount("usd")
+        assertTrue(incomeViewModel.uiState.value.isAmountEntryEnabled)
+        incomeViewModel.updateAmount("4")
+        assertEquals("4", incomeViewModel.uiState.value.form.amountText)
         assertEquals("keep note", incomeViewModel.uiState.value.form.noteText)
 
         val transferViewModel = viewModel()
         observeDefaults(this)
         transferViewModel.selectType(TransactionFormType.TRANSFER)
         transferViewModel.selectSourceAccount("cash")
+        assertFalse(transferViewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(
+            AmountEntryRequirement.SELECT_DESTINATION_ACCOUNT,
+            transferViewModel.uiState.value.amountEntryRequirement
+        )
         transferViewModel.updateAmount("8")
-        transferViewModel.updateReceivedAmount("4")
-        transferViewModel.updateTransferRate("0.5")
-        transferViewModel.selectDestinationAccount("usd")
+        assertEquals("", transferViewModel.uiState.value.form.amountText)
 
+        transferViewModel.selectDestinationAccount("usd")
+        assertTrue(transferViewModel.uiState.value.isAmountEntryEnabled)
+        transferViewModel.updateAmount("8")
         assertEquals("8", transferViewModel.uiState.value.form.amountText)
-        assertEquals("", transferViewModel.uiState.value.form.receivedAmountText)
-        assertEquals("", transferViewModel.uiState.value.form.transferRateText)
     }
 
     @Test
-    fun changingTransferSourceBetweenForeignCurrenciesPreservesReceivedAmount() = runTest(dispatcher) {
+    fun emptyAndArchivedAccountsKeepAmountEntryDisabled() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+        accountRepository.accounts.emit(emptyList())
+        categoryRepository.categories.emit(listOf(category("expense")))
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(AmountEntryRequirement.NO_ACTIVE_ACCOUNTS, viewModel.uiState.value.amountEntryRequirement)
+        viewModel.updateAmount("50")
+        assertEquals("", viewModel.uiState.value.form.amountText)
+
+        val archived = Account(
+            id = "archived-egp",
+            name = "Old Cash",
+            type = AccountType.CASH,
+            currency = Currency.EGP,
+            createdAt = timestamp,
+            updatedAt = timestamp,
+            archivedAt = timestamp.plusSeconds(60)
+        )
+        accountRepository.accounts.emit(listOf(archived))
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.accounts.isEmpty())
+        assertEquals(AmountEntryRequirement.NO_ACTIVE_ACCOUNTS, viewModel.uiState.value.amountEntryRequirement)
+        viewModel.selectSourceAccount("archived-egp")
+        assertNull(viewModel.uiState.value.form.sourceAccountId)
+        assertFalse(viewModel.uiState.value.isAmountEntryEnabled)
+        viewModel.updateAmount("50")
+        assertEquals("", viewModel.uiState.value.form.amountText)
+    }
+
+    @Test
+    fun transferWithSameSourceAndDestinationBlocksAmountEntry() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        observeDefaults(this)
+        viewModel.selectType(TransactionFormType.TRANSFER)
+        viewModel.selectSourceAccount("cash")
+        viewModel.selectDestinationAccount("cash")
+
+        assertFalse(viewModel.uiState.value.isAmountEntryEnabled)
+        assertEquals(
+            AmountEntryRequirement.SELECT_DIFFERENT_TRANSFER_ACCOUNTS,
+            viewModel.uiState.value.amountEntryRequirement
+        )
+        viewModel.updateAmount("20")
+        assertEquals("", viewModel.uiState.value.form.amountText)
+    }
+
+    @Test
+    fun changingTransferSourceBetweenForeignCurrenciesPreservesAmountAndReceivedAmount() = runTest(dispatcher) {
         val viewModel = viewModel()
         observeDefaults(this)
         viewModel.selectType(TransactionFormType.TRANSFER)
@@ -357,9 +479,50 @@ class AddTransactionViewModelTest {
 
         viewModel.selectSourceAccount("sar")
 
-        assertEquals("", viewModel.uiState.value.form.amountText)
+        assertEquals("10", viewModel.uiState.value.form.amountText)
         assertEquals("", viewModel.uiState.value.form.transferRateText)
         assertEquals("37", viewModel.uiState.value.form.receivedAmountText)
+    }
+
+    @Test
+    fun defaultsToExpenseAndDoesNotAutoSelectWhenMultipleAccountsExist() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        observeDefaults(this)
+
+        assertEquals(TransactionFormType.EXPENSE, viewModel.uiState.value.form.type)
+        assertNull(viewModel.uiState.value.form.sourceAccountId)
+        assertNull(viewModel.uiState.value.form.destinationAccountId)
+        assertFalse(viewModel.uiState.value.isAmountEntryEnabled)
+    }
+
+    @Test
+    fun enteringAmountThenSwitchingAccountCurrenciesPreservesAmountAndSubmitsWithNewCurrency() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        observeDefaults(this)
+
+        viewModel.selectSourceAccount("cash")
+        assertTrue(viewModel.uiState.value.isAmountEntryEnabled)
+        viewModel.updateAmount("25.75")
+        viewModel.selectCategory("expense")
+        viewModel.updateNote("Dinner")
+        assertEquals("25.75", viewModel.uiState.value.form.amountText)
+
+        viewModel.selectSourceAccount("usd")
+        assertEquals("25.75", viewModel.uiState.value.form.amountText)
+        assertEquals("expense", viewModel.uiState.value.form.categoryId)
+        assertEquals("Dinner", viewModel.uiState.value.form.noteText)
+
+        viewModel.updateReportingRate("49.50")
+        viewModel.submit()
+        advanceUntilIdle()
+
+        val saved = transactionRepository.created.single() as ExpenseTransaction
+        assertEquals("usd", saved.sourceAccountId)
+        assertEquals(Money(2_575, Currency.USD), saved.amount)
+        assertEquals(BigDecimal("49.50"), saved.reportingRate.egpPerUnit)
+        assertEquals("expense", saved.categoryId)
+        assertEquals("Dinner", saved.note)
+        assertEquals(TransactionFormType.EXPENSE, viewModel.uiState.value.form.type)
     }
 
     @Test
@@ -396,6 +559,10 @@ class AddTransactionViewModelTest {
         assertEquals("", viewModel.uiState.value.form.transferRateText)
         assertEquals("7", viewModel.uiState.value.form.receivedAmountText)
 
+        viewModel.selectSourceAccount("cash")
+        assertNull(viewModel.uiState.value.form.sourceAccountId) // unavailable account cannot be re-selected
+        accountRepository.accounts.emit(listOf(account("cash", Currency.EGP), account("usd", Currency.USD)))
+        runCurrent()
         viewModel.selectSourceAccount("cash")
         viewModel.updateAmount("10")
         viewModel.updateTransferRate("0.7")

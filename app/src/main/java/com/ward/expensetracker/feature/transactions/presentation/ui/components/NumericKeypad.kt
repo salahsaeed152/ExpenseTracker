@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -59,7 +60,8 @@ fun applyNumericKeypadKey(
 @Composable
 fun NumericKeypad(
     onKeyPressed: (NumericKeypadKey) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val rows = listOf(
         listOf(
@@ -98,6 +100,7 @@ fun NumericKeypad(
                 row.forEach { key ->
                     KeypadButton(
                         key = key,
+                        enabled = enabled,
                         onClick = { onKeyPressed(key) },
                         modifier = Modifier.weight(1f)
                     )
@@ -110,6 +113,7 @@ fun NumericKeypad(
 @Composable
 private fun KeypadButton(
     key: NumericKeypadKey,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -126,11 +130,12 @@ private fun KeypadButton(
     Box(
         modifier = modifier
             .height(48.dp)
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(16.dp))
             .background(KeypadKeyBackground)
             .testTag(tag)
             .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(

@@ -67,7 +67,7 @@ class AddTransactionViewModel @Inject constructor(
                 sourceAccountId = sourceId,
                 destinationAccountId = destinationId,
                 categoryId = if (keepCategory) current.categoryId else null,
-                amountText = if (sameAmountCurrency) current.amountText else "",
+                amountText = current.amountText,
                 receivedAmountText = if (type == TransactionFormType.TRANSFER) {
                     current.receivedAmountText.takeIf { transferIsCrossCurrency(sourceId, destinationId) }.orEmpty()
                 } else {
@@ -85,13 +85,21 @@ class AddTransactionViewModel @Inject constructor(
         }
     }
 
-    fun updateAmount(text: String) = updateForm { it.copy(amountText = text) }
+    fun updateAmount(text: String) = updateForm { current ->
+        if (!canEnterAmount(current)) current else current.copy(amountText = text)
+    }
 
-    fun updateReceivedAmount(text: String) = updateForm { it.copy(receivedAmountText = text) }
+    fun updateReceivedAmount(text: String) = updateForm { current ->
+        if (!canEnterAmount(current)) current else current.copy(receivedAmountText = text)
+    }
 
-    fun updateReportingRate(text: String) = updateForm { it.copy(reportingRateText = text) }
+    fun updateReportingRate(text: String) = updateForm { current ->
+        if (!canEnterAmount(current)) current else current.copy(reportingRateText = text)
+    }
 
-    fun updateTransferRate(text: String) = updateForm { it.copy(transferRateText = text) }
+    fun updateTransferRate(text: String) = updateForm { current ->
+        if (!canEnterAmount(current)) current else current.copy(transferRateText = text)
+    }
 
     fun updateNote(text: String) = updateForm { it.copy(noteText = text) }
 
@@ -100,16 +108,14 @@ class AddTransactionViewModel @Inject constructor(
             if (current.sourceAccountId == id) return@updateForm current
             if (id == null) return@updateForm clearSourceSelection(current)
 
+            val selected = activeAccounts.firstOrNull { it.id == id } ?: return@updateForm current
             val previous = activeAccounts.firstOrNull { it.id == current.sourceAccountId }
-            val selected = activeAccounts.firstOrNull { it.id == id }
-            val currencyChanged = previous != null && selected != null && previous.currency != selected.currency
-            val firstCurrencySelection = previous == null && selected != null
+            val currencyChanged = previous != null && previous.currency != selected.currency
+            val firstCurrencySelection = previous == null
+            val sameTransferCurrency =
+                selected.currency == activeAccounts.firstOrNull { it.id == current.destinationAccountId }?.currency
             current.copy(
                 sourceAccountId = id,
-                amountText = if (
-                    current.type.usesSourceAmount() &&
-                    (currencyChanged || (firstCurrencySelection && current.amountText.isNotEmpty()))
-                ) "" else current.amountText,
                 reportingRateText = if (
                     current.type == TransactionFormType.EXPENSE &&
                     (currencyChanged || (firstCurrencySelection && current.reportingRateText.isNotEmpty()))
@@ -119,8 +125,9 @@ class AddTransactionViewModel @Inject constructor(
                     (currencyChanged || (firstCurrencySelection && current.transferRateText.isNotEmpty()))
                 ) "" else current.transferRateText,
                 receivedAmountText = if (
-                    (currencyChanged || firstCurrencySelection) && current.type == TransactionFormType.TRANSFER &&
-                    selected.currency == activeAccounts.firstOrNull { it.id == current.destinationAccountId }?.currency
+                    (currencyChanged || firstCurrencySelection) &&
+                    current.type == TransactionFormType.TRANSFER &&
+                    sameTransferCurrency
                 ) "" else current.receivedAmountText
             )
         }
@@ -131,16 +138,12 @@ class AddTransactionViewModel @Inject constructor(
             if (current.destinationAccountId == id) return@updateForm current
             if (id == null) return@updateForm clearDestinationSelection(current)
 
+            val selected = activeAccounts.firstOrNull { it.id == id } ?: return@updateForm current
             val previous = activeAccounts.firstOrNull { it.id == current.destinationAccountId }
-            val selected = activeAccounts.firstOrNull { it.id == id }
-            val currencyChanged = previous != null && selected != null && previous.currency != selected.currency
-            val firstCurrencySelection = previous == null && selected != null
+            val currencyChanged = previous != null && previous.currency != selected.currency
+            val firstCurrencySelection = previous == null
             current.copy(
                 destinationAccountId = id,
-                amountText = if (
-                    current.type == TransactionFormType.INCOME &&
-                    (currencyChanged || (firstCurrencySelection && current.amountText.isNotEmpty()))
-                ) "" else current.amountText,
                 reportingRateText = if (
                     current.type == TransactionFormType.INCOME &&
                     (currencyChanged || (firstCurrencySelection && current.reportingRateText.isNotEmpty()))
@@ -283,8 +286,9 @@ class AddTransactionViewModel @Inject constructor(
     }
 
     private fun onAccountsChanged(accounts: List<Account>) {
-        val ids = accounts.mapTo(hashSetOf()) { it.id }
-        activeAccounts = accounts
+        val eligibleAccounts = accounts.filter { it.archivedAt == null }
+        val ids = eligibleAccounts.mapTo(hashSetOf()) { it.id }
+        activeAccounts = eligibleAccounts
         _uiState.update { state ->
             var form = state.form
             if (form.type.usesSource() && form.sourceAccountId != null && form.sourceAccountId !in ids) {
@@ -294,7 +298,7 @@ class AddTransactionViewModel @Inject constructor(
                 form = clearDestinationSelection(form)
             }
             state.copy(
-                accounts = accounts.map { it.accountToUiModel() },
+                accounts = eligibleAccounts.map { it.accountToUiModel() },
                 form = form,
                 isLoadingAccounts = false,
                 accountsObservationError = null
@@ -377,11 +381,22 @@ class AddTransactionViewModel @Inject constructor(
     private fun TransactionFormType?.usesSource(): Boolean =
         this == TransactionFormType.EXPENSE || this == TransactionFormType.TRANSFER
 
+    private fun canEnterAmount(form: AddTransactionFormState): Boolean {
+        val hasSource = form.sourceAccountId != null &&
+            activeAccounts.any { it.id == form.sourceAccountId && it.archivedAt == null }
+        val hasDestination = form.destinationAccountId != null &&
+            activeAccounts.any { it.id == form.destinationAccountId && it.archivedAt == null }
+        return when (form.type) {
+            TransactionFormType.EXPENSE -> hasSource
+            TransactionFormType.INCOME -> hasDestination
+            TransactionFormType.TRANSFER ->
+                hasSource && hasDestination && form.sourceAccountId != form.destinationAccountId
+            null -> false
+        }
+    }
+
     private fun TransactionFormType?.usesDestination(): Boolean =
         this == TransactionFormType.INCOME || this == TransactionFormType.TRANSFER
-
-    private fun TransactionFormType?.usesSourceAmount(): Boolean =
-        this == TransactionFormType.EXPENSE || this == TransactionFormType.TRANSFER
 
     private fun TransactionFormType?.accepts(categoryType: CategoryType): Boolean = when (this) {
         TransactionFormType.INCOME -> categoryType == CategoryType.INCOME

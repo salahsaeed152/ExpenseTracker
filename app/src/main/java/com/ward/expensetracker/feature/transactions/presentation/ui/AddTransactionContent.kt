@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +80,7 @@ import com.ward.expensetracker.feature.transactions.presentation.ui.components.a
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionObservationError
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionSubmissionError
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionUiState
+import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AmountEntryRequirement
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -116,6 +118,7 @@ fun AddTransactionContent(
     onAccountPickerRequested: (AccountPickerTarget) -> Unit,
     onAccountPickerDismissed: () -> Unit,
     onAccountSelected: (AccountPickerTarget, String) -> Unit,
+    onAddAccount: () -> Unit = {},
     onCategorySelected: (String?) -> Unit,
     onAmountChanged: (String) -> Unit,
     onReceivedAmountChanged: (String) -> Unit,
@@ -170,8 +173,21 @@ fun AddTransactionContent(
     val effectiveNumericTarget = activeNumericTarget.takeIf { it in visibleNumericTargets }
         ?: NumericInputTarget.AMOUNT
 
+    val isAmountEntryEnabled = uiState.isAmountEntryEnabled
+    val amountEntryHelperMessage = when (uiState.amountEntryRequirement) {
+        AmountEntryRequirement.READY -> null
+        AmountEntryRequirement.NO_ACTIVE_ACCOUNTS -> "No active accounts available. Add an account first."
+        AmountEntryRequirement.SELECT_ACCOUNT -> "Select an account first to enter an amount."
+        AmountEntryRequirement.SELECT_SOURCE_ACCOUNT -> "Select a source account to enter an amount."
+        AmountEntryRequirement.SELECT_DESTINATION_ACCOUNT -> "Select a destination account to enter an amount."
+        AmountEntryRequirement.SELECT_BOTH_TRANSFER_ACCOUNTS ->
+            "Select source and destination accounts to enter an amount."
+        AmountEntryRequirement.SELECT_DIFFERENT_TRANSFER_ACCOUNTS ->
+            "Choose two different accounts to enter an amount."
+    }
+
     val selectNumericTarget: (NumericInputTarget) -> Unit = { target ->
-        if (target in visibleNumericTargets) {
+        if (isAmountEntryEnabled && target in visibleNumericTargets) {
             focusManager.clearFocus()
             activeNumericTarget = target
         }
@@ -221,8 +237,8 @@ fun AddTransactionContent(
                     .background(ScreenBackground)
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 val hasVisibleFieldError = amountError != null ||
                     receivedAmountError != null ||
@@ -251,7 +267,9 @@ fun AddTransactionContent(
 
                 if (!isNoteFocused) {
                     NumericKeypad(
+                        enabled = isAmountEntryEnabled,
                         onKeyPressed = { key ->
+                            if (!isAmountEntryEnabled) return@NumericKeypad
                             val target = activeNumericTarget.takeIf { it in visibleNumericTargets }
                                 ?: NumericInputTarget.AMOUNT
                             when (target) {
@@ -324,60 +342,47 @@ fun AddTransactionContent(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             TransactionTypeSelector(
                 selectedType = uiState.form.type,
                 onTypeSelected = onTypeSelected
             )
 
+            AccountSelectionSection(
+                isTransfer = isTransfer,
+                type = uiState.form.type,
+                sourceAccount = sourceAccount,
+                destinationAccount = destinationAccount,
+                selectedAccount = selectedAccount,
+                sourceAccountError = sourceAccountError,
+                destinationAccountError = destinationAccountError,
+                isLoadingAccounts = uiState.isLoadingAccounts,
+                accountsObservationError = uiState.accountsObservationError,
+                accountCount = uiState.accounts.size,
+                onPickAccount = { target ->
+                    focusManager.clearFocus()
+                    onAccountPickerRequested(target)
+                },
+                onRetryAccounts = onRetryAccounts
+            )
+
             AmountDisplaySection(
                 label = if (isCrossCurrencyTransfer) "Sent amount" else "Amount",
                 amountText = uiState.form.amountText,
                 currencyCode = selectedAccount?.currencyCode,
-                isActive = effectiveNumericTarget == NumericInputTarget.AMOUNT && !isNoteFocused,
+                enabled = isAmountEntryEnabled,
+                isActive = isAmountEntryEnabled &&
+                    effectiveNumericTarget == NumericInputTarget.AMOUNT &&
+                    !isNoteFocused,
+                helperMessage = amountEntryHelperMessage,
+                showAddAccountAction = uiState.amountEntryRequirement == AmountEntryRequirement.NO_ACTIVE_ACCOUNTS,
+                onAddAccount = onAddAccount,
                 error = amountError,
                 fieldTestTag = "transaction_amount",
                 onClick = { selectNumericTarget(NumericInputTarget.AMOUNT) }
             )
-
-            if (isCrossCurrencyTransfer) {
-                NumericInputRowCard(
-                    label = "Received amount (${destinationAccount.currencyCode})",
-                    value = uiState.form.receivedAmountText,
-                    prefix = destinationAccount.currencyCode,
-                    placeholder = "0.00",
-                    helperText = null,
-                    isActive = effectiveNumericTarget == NumericInputTarget.RECEIVED_AMOUNT && !isNoteFocused,
-                    error = receivedAmountError,
-                    fieldTestTag = "transaction_received_amount",
-                    onClick = { selectNumericTarget(NumericInputTarget.RECEIVED_AMOUNT) }
-                )
-                NumericInputRowCard(
-                    label = "Transfer rate",
-                    value = uiState.form.transferRateText,
-                    prefix = null,
-                    placeholder = "0.00",
-                    helperText = "1 ${sourceAccount.currencyCode} = ? ${destinationAccount.currencyCode}",
-                    isActive = effectiveNumericTarget == NumericInputTarget.TRANSFER_RATE && !isNoteFocused,
-                    error = transferRateError,
-                    fieldTestTag = "transaction_transfer_rate",
-                    onClick = { selectNumericTarget(NumericInputTarget.TRANSFER_RATE) }
-                )
-            } else if (showReportingRate) {
-                NumericInputRowCard(
-                    label = "Reporting rate",
-                    value = uiState.form.reportingRateText,
-                    prefix = null,
-                    placeholder = "0.00",
-                    helperText = "1 ${selectedAccount.currencyCode} = ? EGP",
-                    isActive = effectiveNumericTarget == NumericInputTarget.REPORTING_RATE && !isNoteFocused,
-                    error = reportingRateError,
-                    fieldTestTag = "transaction_reporting_rate",
-                    onClick = { selectNumericTarget(NumericInputTarget.REPORTING_RATE) }
-                )
-            }
 
             if (!isTransfer) {
                 CategorySection(
@@ -392,23 +397,47 @@ fun AddTransactionContent(
                 )
             }
 
-            FieldsCard(
-                isTransfer = isTransfer,
-                type = uiState.form.type,
-                sourceAccount = sourceAccount,
-                destinationAccount = destinationAccount,
-                selectedAccount = selectedAccount,
-                sourceAccountError = sourceAccountError,
-                destinationAccountError = destinationAccountError,
-                isLoadingAccounts = uiState.isLoadingAccounts,
-                accountsObservationError = uiState.accountsObservationError,
-                accountCount = uiState.accounts.size,
+            if (isCrossCurrencyTransfer) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NumericInputRowCard(
+                        label = "Received amount (${destinationAccount.currencyCode})",
+                        value = uiState.form.receivedAmountText,
+                        prefix = destinationAccount.currencyCode,
+                        placeholder = "0.00",
+                        helperText = null,
+                        isActive = effectiveNumericTarget == NumericInputTarget.RECEIVED_AMOUNT && !isNoteFocused,
+                        error = receivedAmountError,
+                        fieldTestTag = "transaction_received_amount",
+                        onClick = { selectNumericTarget(NumericInputTarget.RECEIVED_AMOUNT) }
+                    )
+                    NumericInputRowCard(
+                        label = "Transfer rate",
+                        value = uiState.form.transferRateText,
+                        prefix = null,
+                        placeholder = "0.00",
+                        helperText = "1 ${sourceAccount.currencyCode} = ? ${destinationAccount.currencyCode}",
+                        isActive = effectiveNumericTarget == NumericInputTarget.TRANSFER_RATE && !isNoteFocused,
+                        error = transferRateError,
+                        fieldTestTag = "transaction_transfer_rate",
+                        onClick = { selectNumericTarget(NumericInputTarget.TRANSFER_RATE) }
+                    )
+                }
+            } else if (showReportingRate) {
+                NumericInputRowCard(
+                    label = "Reporting rate",
+                    value = uiState.form.reportingRateText,
+                    prefix = null,
+                    placeholder = "0.00",
+                    helperText = "1 ${selectedAccount.currencyCode} = ? EGP",
+                    isActive = effectiveNumericTarget == NumericInputTarget.REPORTING_RATE && !isNoteFocused,
+                    error = reportingRateError,
+                    fieldTestTag = "transaction_reporting_rate",
+                    onClick = { selectNumericTarget(NumericInputTarget.REPORTING_RATE) }
+                )
+            }
+
+            DateAndNoteSection(
                 noteText = uiState.form.noteText,
-                onPickAccount = { target ->
-                    focusManager.clearFocus()
-                    onAccountPickerRequested(target)
-                },
-                onRetryAccounts = onRetryAccounts,
                 onNoteChanged = onNoteChanged,
                 onNoteFocusChanged = { isNoteFocused = it },
                 onClearFocus = { focusManager.clearFocus() }
@@ -463,7 +492,8 @@ private fun TransactionTypeSelector(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
+                    .minimumInteractiveComponentSize()
+                    .height(48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .testTag("transaction_type_${type.name.lowercase()}")
                     .background(
@@ -493,7 +523,11 @@ private fun AmountDisplaySection(
     label: String,
     amountText: String,
     currencyCode: String?,
+    enabled: Boolean,
     isActive: Boolean,
+    helperMessage: String?,
+    showAddAccountAction: Boolean,
+    onAddAccount: () -> Unit,
     error: String?,
     fieldTestTag: String,
     onClick: () -> Unit
@@ -517,9 +551,10 @@ private fun AmountDisplaySection(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.65f)
                 .clip(RoundedCornerShape(20.dp))
                 .testTag(fieldTestTag)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             shape = RoundedCornerShape(20.dp),
             color = WhiteSurface,
             border = BorderStroke(if (isActive || error != null) 1.5.dp else 1.dp, borderColor)
@@ -548,6 +583,27 @@ private fun AmountDisplaySection(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
+            }
+        }
+        if (helperMessage != null) {
+            Text(
+                text = helperMessage,
+                color = SecondaryText,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("amount_entry_helper")
+            )
+            if (showAddAccountAction) {
+                TextButton(
+                    onClick = onAddAccount,
+                    modifier = Modifier.testTag("add_account_from_transaction")
+                ) {
+                    Text(
+                        text = "Add account",
+                        color = PrimaryTeal,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
         if (error != null) {
@@ -600,6 +656,7 @@ private fun CategorySection(
                     val selected = selectedId == category.id
                     Surface(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(16.dp))
                             .testTag("transaction_category_${category.id}")
                             .clickable { onSelected(if (selected) null else category.id) },
@@ -637,7 +694,7 @@ private fun CategorySection(
 }
 
 @Composable
-private fun FieldsCard(
+private fun AccountSelectionSection(
     isTransfer: Boolean,
     type: TransactionFormType?,
     sourceAccount: AccountUiModel?,
@@ -648,16 +705,9 @@ private fun FieldsCard(
     isLoadingAccounts: Boolean,
     accountsObservationError: AddTransactionObservationError?,
     accountCount: Int,
-    noteText: String,
     onPickAccount: (AccountPickerTarget) -> Unit,
-    onRetryAccounts: () -> Unit,
-    onNoteChanged: (String) -> Unit,
-    onNoteFocusChanged: (Boolean) -> Unit,
-    onClearFocus: () -> Unit
+    onRetryAccounts: () -> Unit
 ) {
-    val today = LocalDate.now().format(
-        DateTimeFormatter.ofPattern("d MMM yyyy", LocalLocale.current.platformLocale)
-    )
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -702,7 +752,7 @@ private fun FieldsCard(
             }
 
             if (isLoadingAccounts || accountsObservationError != null || accountCount == 0) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     AccountObservationStatus(
                         isLoading = isLoadingAccounts,
                         observationError = accountsObservationError,
@@ -711,13 +761,31 @@ private fun FieldsCard(
                     )
                 }
             }
+        }
+    }
+}
 
-            HorizontalDivider(color = BorderColor)
-
+@Composable
+private fun DateAndNoteSection(
+    noteText: String,
+    onNoteChanged: (String) -> Unit,
+    onNoteFocusChanged: (Boolean) -> Unit,
+    onClearFocus: () -> Unit
+) {
+    val today = LocalDate.now().format(
+        DateTimeFormatter.ofPattern("d MMM yyyy", LocalLocale.current.platformLocale)
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = WhiteSurface,
+        border = BorderStroke(1.dp, BorderColor)
+    ) {
+        Column(modifier = Modifier.padding(4.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 13.dp),
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -871,8 +939,6 @@ private fun AccountObservationStatus(
     }
     if (observationError != null) {
         ObservationMessage("Accounts could not be loaded.", onRetry)
-    } else if (!isLoading && accountCount == 0) {
-        Text("No active accounts available.", color = SecondaryText, fontSize = 12.sp)
     }
 }
 

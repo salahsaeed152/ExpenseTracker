@@ -12,7 +12,8 @@ import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTr
 fun AddTransactionScreen(
     viewModel: AddTransactionViewModel,
     onBack: () -> Unit,
-    onSuccess: () -> Unit = {}
+    onSuccess: () -> Unit = {},
+    onAddAccount: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var accountPickerTarget by rememberSaveable { mutableStateOf<AccountPickerTarget?>(null) }
@@ -31,6 +32,7 @@ fun AddTransactionScreen(
             }
             accountPickerTarget = null
         },
+        onAddAccount = onAddAccount,
         onCategorySelected = viewModel::selectCategory,
         onAmountChanged = viewModel::updateAmount,
         onReceivedAmountChanged = viewModel::updateReceivedAmount,

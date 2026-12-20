@@ -1,5 +1,6 @@
 package com.ward.expensetracker.feature.transactions.presentation.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,16 +10,17 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.material3.MaterialTheme
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.CategoryType
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
@@ -29,6 +31,7 @@ import com.ward.expensetracker.feature.transactions.presentation.model.Transacti
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionSubmissionError
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionUiState
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -41,6 +44,17 @@ class AddTransactionScreenTest {
     private var submitCount = 0
     private var retryAccountsCount = 0
     private var retryCategoriesCount = 0
+    private var addAccountCount = 0
+
+    @Before
+    fun setUp() {
+        state = AddTransactionUiState()
+        accountPickerTarget = null
+        submitCount = 0
+        retryAccountsCount = 0
+        retryCategoriesCount = 0
+        addAccountCount = 0
+    }
 
     @Test
     fun incomeExpenseSelectorRendersAndForwardsSelection() {
@@ -104,6 +118,11 @@ class AddTransactionScreenTest {
 
     @Test
     fun amountAndNoteInputsUpdateViewModelFacingState() {
+        state = state.copy(
+            form = state.form.copy(type = TransactionFormType.EXPENSE, sourceAccountId = "cash"),
+            accounts = listOf(AccountUiModel("cash", "Cash", AccountType.CASH, "EGP")),
+            isLoadingAccounts = false
+        )
         setContent()
 
         enterKeypadText("12.40")
@@ -273,6 +292,11 @@ class AddTransactionScreenTest {
 
     @Test
     fun customKeypadRendersPreventsDuplicateDecimalsAndSupportsFullBackspace() {
+        state = state.copy(
+            form = state.form.copy(type = TransactionFormType.EXPENSE, sourceAccountId = "cash"),
+            accounts = listOf(AccountUiModel("cash", "Cash", AccountType.CASH, "EGP")),
+            isLoadingAccounts = false
+        )
         setContent()
 
         composeRule.onNodeWithTag("numeric_keypad").assertIsDisplayed()
@@ -366,6 +390,125 @@ class AddTransactionScreenTest {
         assertEquals("bank", state.form.destinationAccountId)
     }
 
+    @Test
+    fun expenseIsSelectedByDefault() {
+        setContent()
+
+        composeRule.onNodeWithTag("transaction_type_expense").assertIsSelected()
+        composeRule.onNodeWithTag("transaction_type_income").assertIsNotSelected()
+        composeRule.onNodeWithTag("transaction_type_transfer").assertIsNotSelected()
+    }
+
+    @Test
+    fun keypadIsDisabledAndShowsGuidanceWhenNoAccountIsSelected() {
+        state = state.copy(
+            accounts = listOf(AccountUiModel("cash", "Cash", AccountType.CASH, "EGP")),
+            isLoadingAccounts = false
+        )
+        setContent()
+
+        composeRule.onNodeWithTag("transaction_amount").assertIsNotEnabled()
+        assertAllKeypadKeysDisabled()
+        composeRule.onNodeWithTag("amount_entry_helper").assertIsDisplayed()
+        composeRule.onNodeWithText("Select an account first to enter an amount.").assertIsDisplayed()
+    }
+
+    @Test
+    fun transferDisablesKeypadAndShowsContextualGuidanceUntilBothDifferentAccountsSelected() {
+        state = state.copy(
+            form = state.form.copy(type = TransactionFormType.TRANSFER),
+            accounts = listOf(
+                AccountUiModel("cash", "Cash", AccountType.CASH, "EGP"),
+                AccountUiModel("bank", "Bank", AccountType.BANK, "USD")
+            ),
+            isLoadingAccounts = false
+        )
+        setContent()
+
+        assertAllKeypadKeysDisabled()
+        composeRule.onNodeWithText("Select source and destination accounts to enter an amount.")
+            .assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            state = state.copy(form = state.form.copy(sourceAccountId = "cash"))
+        }
+        assertAllKeypadKeysDisabled()
+        composeRule.onNodeWithText("Select a destination account to enter an amount.")
+            .assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            state = state.copy(form = state.form.copy(sourceAccountId = null, destinationAccountId = "bank"))
+        }
+        assertAllKeypadKeysDisabled()
+        composeRule.onNodeWithText("Select a source account to enter an amount.")
+            .assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            state = state.copy(form = state.form.copy(sourceAccountId = "cash", destinationAccountId = "bank"))
+        }
+        assertAllKeypadKeysEnabled()
+        composeRule.onAllNodesWithText("Select source and destination accounts to enter an amount.")
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText("Select a source account to enter an amount.")
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText("Select a destination account to enter an amount.")
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun transferWithSameSourceAndDestinationKeepsKeypadDisabled() {
+        state = state.copy(
+            form = state.form.copy(
+                type = TransactionFormType.TRANSFER,
+                sourceAccountId = "cash",
+                destinationAccountId = "cash"
+            ),
+            accounts = listOf(AccountUiModel("cash", "Cash", AccountType.CASH, "EGP")),
+            isLoadingAccounts = false
+        )
+        setContent()
+
+        composeRule.onNodeWithTag("transaction_amount").assertIsNotEnabled()
+        assertAllKeypadKeysDisabled()
+        composeRule.onNodeWithText("Choose two different accounts to enter an amount.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyActiveAccountsShowGuidanceDisableKeypadAndInvokeAddAccountCallback() {
+        state = state.copy(
+            accounts = emptyList(),
+            isLoadingAccounts = false,
+            accountsObservationError = null
+        )
+        setContent()
+
+        composeRule.onNodeWithTag("transaction_amount").assertIsNotEnabled()
+        assertAllKeypadKeysDisabled()
+        composeRule.onNodeWithText("No active accounts available. Add an account first.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("add_account_from_transaction")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(1, addAccountCount)
+    }
+
+    private fun assertAllKeypadKeysDisabled() {
+        allKeypadTags().forEach { tag ->
+            composeRule.onNodeWithTag(tag).assertIsNotEnabled()
+        }
+    }
+
+    private fun assertAllKeypadKeysEnabled() {
+        allKeypadTags().forEach { tag ->
+            composeRule.onNodeWithTag(tag).assertIsEnabled()
+        }
+    }
+
+    private fun allKeypadTags(): List<String> =
+        ('0'..'9').map { "keypad_key_$it" } + listOf("keypad_key_dot", "keypad_key_backspace")
+
     private fun enterKeypadText(value: String) {
         value.forEach { ch ->
             val tag = when (ch) {
@@ -380,30 +523,31 @@ class AddTransactionScreenTest {
         composeRule.setContent {
             MaterialTheme {
                 AddTransactionContent(
-                uiState = state,
-                accountPickerTarget = accountPickerTarget,
-                onBack = {},
-                onTypeSelected = { type -> state = state.copy(form = state.form.copy(type = type)) },
-                onAccountPickerRequested = { target -> accountPickerTarget = target },
-                onAccountPickerDismissed = { accountPickerTarget = null },
-                onAccountSelected = { target, id ->
-                    state = when (target) {
-                        AccountPickerTarget.SOURCE -> state.copy(form = state.form.copy(sourceAccountId = id))
-                        AccountPickerTarget.DESTINATION -> state.copy(form = state.form.copy(destinationAccountId = id))
-                    }
-                    accountPickerTarget = null
-                },
-                onCategorySelected = { id -> state = state.copy(form = state.form.copy(categoryId = id)) },
-                onAmountChanged = { value -> state = state.copy(form = state.form.copy(amountText = value)) },
-                onReceivedAmountChanged = { value -> state = state.copy(form = state.form.copy(receivedAmountText = value)) },
-                onReportingRateChanged = { value -> state = state.copy(form = state.form.copy(reportingRateText = value)) },
-                onTransferRateChanged = { value -> state = state.copy(form = state.form.copy(transferRateText = value)) },
-                onNoteChanged = { value -> state = state.copy(form = state.form.copy(noteText = value)) },
-                onRetryAccounts = { retryAccountsCount++ },
-                onRetryCategories = { retryCategoriesCount++ },
-                onClearValidationError = { state = state.copy(validationError = null) },
-                onClearSubmissionError = { state = state.copy(submissionError = null) },
-                onSubmit = { submitCount++ }
+                    uiState = state,
+                    accountPickerTarget = accountPickerTarget,
+                    onBack = {},
+                    onTypeSelected = { type -> state = state.copy(form = state.form.copy(type = type)) },
+                    onAccountPickerRequested = { target -> accountPickerTarget = target },
+                    onAccountPickerDismissed = { accountPickerTarget = null },
+                    onAccountSelected = { target, id ->
+                        state = when (target) {
+                            AccountPickerTarget.SOURCE -> state.copy(form = state.form.copy(sourceAccountId = id))
+                            AccountPickerTarget.DESTINATION -> state.copy(form = state.form.copy(destinationAccountId = id))
+                        }
+                        accountPickerTarget = null
+                    },
+                    onAddAccount = { addAccountCount++ },
+                    onCategorySelected = { id -> state = state.copy(form = state.form.copy(categoryId = id)) },
+                    onAmountChanged = { value -> state = state.copy(form = state.form.copy(amountText = value)) },
+                    onReceivedAmountChanged = { value -> state = state.copy(form = state.form.copy(receivedAmountText = value)) },
+                    onReportingRateChanged = { value -> state = state.copy(form = state.form.copy(reportingRateText = value)) },
+                    onTransferRateChanged = { value -> state = state.copy(form = state.form.copy(transferRateText = value)) },
+                    onNoteChanged = { value -> state = state.copy(form = state.form.copy(noteText = value)) },
+                    onRetryAccounts = { retryAccountsCount++ },
+                    onRetryCategories = { retryCategoriesCount++ },
+                    onClearValidationError = { state = state.copy(validationError = null) },
+                    onClearSubmissionError = { state = state.copy(submissionError = null) },
+                    onSubmit = { submitCount++ }
                 )
             }
         }
