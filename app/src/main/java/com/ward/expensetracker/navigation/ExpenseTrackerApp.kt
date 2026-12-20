@@ -1,0 +1,164 @@
+package com.ward.expensetracker.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.ward.expensetracker.R
+import com.ward.expensetracker.feature.accounts.presentation.ui.AccountsScreen
+import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsViewModel
+import com.ward.expensetracker.feature.home.presentation.ui.HomeScreen
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeViewModel
+import com.ward.expensetracker.feature.transactions.presentation.ui.AddTransactionScreen
+import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionViewModel
+
+@Composable
+fun ExpenseTrackerApp(
+    navController: NavHostController = rememberNavController()
+) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val isTopLevelDestination = currentDestination?.route in TopLevelDestination.entries.map { it.route }
+
+    val navigateToTopLevel: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(AppRoutes.HOME) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    val openAddTransaction: () -> Unit = {
+        navController.navigate(AppRoutes.ADD_TRANSACTION) {
+            launchSingleTop = true
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (isTopLevelDestination) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ) {
+                    TopLevelDestination.entries.forEach { destination ->
+                        val selected = currentDestination?.hierarchy?.any {
+                            it.route == destination.route
+                        } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { navigateToTopLevel(destination.route) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(id = destination.iconRes),
+                                    contentDescription = stringResource(id = destination.labelRes)
+                                )
+                            },
+                            label = {
+                                Text(text = stringResource(id = destination.labelRes))
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            modifier = Modifier.testTag(destination.testTag)
+                        )
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (isTopLevelDestination) {
+                FloatingActionButton(
+                    onClick = openAddTransaction,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_transaction_fab")
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_add),
+                        contentDescription = stringResource(id = R.string.cd_add_transaction)
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        val tabContentModifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = innerPadding.calculateBottomPadding())
+            .consumeWindowInsets(WindowInsets.navigationBars)
+
+        NavHost(
+            navController = navController,
+            startDestination = AppRoutes.HOME,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            composable(route = AppRoutes.HOME) {
+                val homeViewModel: HomeViewModel = hiltViewModel()
+                HomeScreen(
+                    viewModel = homeViewModel,
+                    onAddTransaction = openAddTransaction,
+                    onOpenAccounts = { navigateToTopLevel(AppRoutes.ACCOUNTS) },
+                    modifier = tabContentModifier
+                )
+            }
+
+            composable(route = AppRoutes.ACCOUNTS) {
+                val accountsViewModel: AccountsViewModel = hiltViewModel()
+                Box(modifier = tabContentModifier) {
+                    AccountsScreen(
+                        viewModel = accountsViewModel,
+                        onBack = { navController.popBackStack() },
+                        onAccountSelected = {},
+                        onAccountActions = {},
+                        showBackButton = false
+                    )
+                }
+            }
+
+            composable(route = AppRoutes.ADD_TRANSACTION) {
+                val addTransactionViewModel: AddTransactionViewModel = hiltViewModel()
+                val exitAddTransaction = {
+                    if (navController.currentDestination?.route == AppRoutes.ADD_TRANSACTION) {
+                        navController.popBackStack()
+                    }
+                }
+                AddTransactionScreen(
+                    viewModel = addTransactionViewModel,
+                    onBack = exitAddTransaction,
+                    onSuccess = exitAddTransaction
+                )
+            }
+        }
+    }
+}

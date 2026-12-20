@@ -1,0 +1,375 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "c7ecefdc7d68fcd545edaa6b90a27b5c",
+    "entities": [
+      {
+        "tableName": "accounts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `accountType` TEXT NOT NULL, `currencyCode` TEXT NOT NULL, `createdAtUtc` INTEGER NOT NULL, `updatedAtUtc` INTEGER NOT NULL, `archivedAtUtc` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountType",
+            "columnName": "accountType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currencyCode",
+            "columnName": "currencyCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "createdAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtUtc",
+            "columnName": "updatedAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivedAtUtc",
+            "columnName": "archivedAtUtc",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_accounts_archivedAtUtc",
+            "unique": false,
+            "columnNames": [
+              "archivedAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_accounts_archivedAtUtc` ON `${TABLE_NAME}` (`archivedAtUtc`)"
+          }
+        ]
+      },
+      {
+        "tableName": "transactions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `transactionType` TEXT NOT NULL, `occurredAtUtc` INTEGER NOT NULL, `createdAtUtc` INTEGER NOT NULL, `note` TEXT, `voidedAtUtc` INTEGER, `sourceAccountId` TEXT, `destinationAccountId` TEXT, `amountMinorUnits` INTEGER, `amountCurrencyCode` TEXT, `categoryId` TEXT, `reportingCurrencyCode` TEXT, `reportingEgpPerUnit` TEXT, `reportingRecordedAtUtc` INTEGER, `sentAmountMinorUnits` INTEGER, `sentCurrencyCode` TEXT, `receivedAmountMinorUnits` INTEGER, `receivedCurrencyCode` TEXT, `transferRateFromCurrencyCode` TEXT, `transferRateToCurrencyCode` TEXT, `transferRateToPerFrom` TEXT, `transferRateAppliedAtUtc` INTEGER, `transferFeeForId` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`sourceAccountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`destinationAccountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`transferFeeForId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transactionType",
+            "columnName": "transactionType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurredAtUtc",
+            "columnName": "occurredAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "createdAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "voidedAtUtc",
+            "columnName": "voidedAtUtc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceAccountId",
+            "columnName": "sourceAccountId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "destinationAccountId",
+            "columnName": "destinationAccountId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "amountMinorUnits",
+            "columnName": "amountMinorUnits",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "amountCurrencyCode",
+            "columnName": "amountCurrencyCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "categoryId",
+            "columnName": "categoryId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reportingCurrencyCode",
+            "columnName": "reportingCurrencyCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reportingEgpPerUnit",
+            "columnName": "reportingEgpPerUnit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "reportingRecordedAtUtc",
+            "columnName": "reportingRecordedAtUtc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sentAmountMinorUnits",
+            "columnName": "sentAmountMinorUnits",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sentCurrencyCode",
+            "columnName": "sentCurrencyCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "receivedAmountMinorUnits",
+            "columnName": "receivedAmountMinorUnits",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "receivedCurrencyCode",
+            "columnName": "receivedCurrencyCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "transferRateFromCurrencyCode",
+            "columnName": "transferRateFromCurrencyCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "transferRateToCurrencyCode",
+            "columnName": "transferRateToCurrencyCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "transferRateToPerFrom",
+            "columnName": "transferRateToPerFrom",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "transferRateAppliedAtUtc",
+            "columnName": "transferRateAppliedAtUtc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "transferFeeForId",
+            "columnName": "transferFeeForId",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_transactions_occurredAtUtc",
+            "unique": false,
+            "columnNames": [
+              "occurredAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_occurredAtUtc` ON `${TABLE_NAME}` (`occurredAtUtc`)"
+          },
+          {
+            "name": "index_transactions_sourceAccountId_occurredAtUtc",
+            "unique": false,
+            "columnNames": [
+              "sourceAccountId",
+              "occurredAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_sourceAccountId_occurredAtUtc` ON `${TABLE_NAME}` (`sourceAccountId`, `occurredAtUtc`)"
+          },
+          {
+            "name": "index_transactions_destinationAccountId_occurredAtUtc",
+            "unique": false,
+            "columnNames": [
+              "destinationAccountId",
+              "occurredAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_destinationAccountId_occurredAtUtc` ON `${TABLE_NAME}` (`destinationAccountId`, `occurredAtUtc`)"
+          },
+          {
+            "name": "index_transactions_categoryId_occurredAtUtc",
+            "unique": false,
+            "columnNames": [
+              "categoryId",
+              "occurredAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_transactions_categoryId_occurredAtUtc` ON `${TABLE_NAME}` (`categoryId`, `occurredAtUtc`)"
+          },
+          {
+            "name": "index_transactions_transferFeeForId",
+            "unique": true,
+            "columnNames": [
+              "transferFeeForId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_transactions_transferFeeForId` ON `${TABLE_NAME}` (`transferFeeForId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "accounts",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sourceAccountId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "accounts",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "destinationAccountId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "transactions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "transferFeeForId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "categories",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `categoryType` TEXT NOT NULL, `createdAtUtc` INTEGER NOT NULL, `updatedAtUtc` INTEGER NOT NULL, `archivedAtUtc` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryType",
+            "columnName": "categoryType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "createdAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtUtc",
+            "columnName": "updatedAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivedAtUtc",
+            "columnName": "archivedAtUtc",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_categories_archivedAtUtc",
+            "unique": false,
+            "columnNames": [
+              "archivedAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_categories_archivedAtUtc` ON `${TABLE_NAME}` (`archivedAtUtc`)"
+          }
+        ]
+      },
+      {
+        "tableName": "initialization_markers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `completedAtUtc` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAtUtc",
+            "columnName": "completedAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c7ecefdc7d68fcd545edaa6b90a27b5c')"
+    ]
+  }
+}

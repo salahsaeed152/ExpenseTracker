@@ -1,0 +1,743 @@
+package com.ward.expensetracker.feature.home.presentation.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.ward.expensetracker.R
+import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeObservationError
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionAccountLabel
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionItemUiModel
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionTitle
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionType
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeUiState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+fun HomeContent(
+    uiState: HomeUiState,
+    onAddTransaction: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onRetry: () -> Unit,
+    onDismissError: () -> Unit,
+    onDismissCategoryWarning: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dateFormatter = remember {
+        DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
+            .withZone(ZoneId.systemDefault())
+    }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background
+    ) { contentPadding ->
+        when {
+            uiState.isLoading && !uiState.hasAnyContent -> {
+                HomeLoadingState(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                )
+            }
+
+            uiState.observationError == HomeObservationError.ALL && !uiState.hasAnyContent -> {
+                HomeFullErrorState(
+                    onRetry = onRetry,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                )
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 88.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    item(key = "header") {
+                        HomeHeader()
+                    }
+
+                    item(key = "quick_actions") {
+                        HomeQuickActions(
+                            onAddTransaction = onAddTransaction,
+                            onOpenAccounts = onOpenAccounts
+                        )
+                    }
+
+                    uiState.observationError?.let { error ->
+                        item(key = "observation_error") {
+                            HomeErrorBanner(
+                                message = observationErrorText(error),
+                                onRetry = onRetry,
+                                onDismiss = onDismissError
+                            )
+                        }
+                    }
+
+                    if (uiState.categoryLookupUnavailable) {
+                        item(key = "category_warning") {
+                            HomeInfoBanner(
+                                message = stringResource(R.string.home_error_categories),
+                                onDismiss = onDismissCategoryWarning
+                            )
+                        }
+                    }
+
+                    item(key = "accounts_section") {
+                        ActiveAccountsSection(
+                            accounts = uiState.activeAccounts,
+                            onOpenAccounts = onOpenAccounts
+                        )
+                    }
+
+                    item(key = "recent_transactions_section") {
+                        RecentTransactionsSection(
+                            transactions = uiState.recentTransactions,
+                            hasObservedTransactions = uiState.hasObservedTransactions,
+                            dateFormatter = dateFormatter,
+                            onAddTransaction = onAddTransaction
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeader() {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.home_title),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.home_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun HomeQuickActions(
+    onAddTransaction: () -> Unit,
+    onOpenAccounts: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(
+            onClick = onAddTransaction,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .testTag("home_add_transaction_button"),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_quick_add_transaction),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        OutlinedButton(
+            onClick = onOpenAccounts,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .testTag("home_open_accounts_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_accounts),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_quick_view_accounts),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveAccountsSection(
+    accounts: List<AccountUiModel>,
+    onOpenAccounts: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.home_accounts_section_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
+            if (accounts.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.home_active_accounts_count,
+                            accounts.size,
+                            accounts.size
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            TextButton(
+                onClick = onOpenAccounts,
+                modifier = Modifier.testTag("home_accounts_see_all")
+            ) {
+                Text(text = stringResource(R.string.home_accounts_see_all))
+            }
+        }
+
+        if (accounts.isEmpty()) {
+            HomeEmptyCard(
+                title = stringResource(R.string.home_accounts_empty_title),
+                message = stringResource(R.string.home_accounts_empty_message),
+                actionLabel = stringResource(R.string.home_accounts_empty_action),
+                actionTestTag = "home_empty_accounts_action",
+                onAction = onOpenAccounts
+            )
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(end = 4.dp)
+            ) {
+                items(items = accounts, key = AccountUiModel::id) { account ->
+                    HomeAccountCard(
+                        account = account,
+                        onClick = onOpenAccounts
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeAccountCard(
+    account: AccountUiModel,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .widthIn(min = 152.dp, max = 212.dp)
+            .testTag("home_account_card_${account.id}")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_accounts),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = account.currencyCode,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = account.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = formatAccountType(account.type.name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentTransactionsSection(
+    transactions: List<HomeTransactionItemUiModel>,
+    hasObservedTransactions: Boolean,
+    dateFormatter: DateTimeFormatter,
+    onAddTransaction: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.home_recent_transactions_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        if (!hasObservedTransactions) {
+            return@Column
+        }
+
+        if (transactions.isEmpty()) {
+            HomeEmptyCard(
+                title = stringResource(R.string.home_transactions_empty_title),
+                message = stringResource(R.string.home_transactions_empty_message),
+                actionLabel = stringResource(R.string.home_transactions_empty_action),
+                actionTestTag = "home_empty_transactions_action",
+                onAction = onAddTransaction
+            )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    transactions.forEachIndexed { index, transaction ->
+                        RecentTransactionRow(
+                            transaction = transaction,
+                            dateText = formatDate(transaction.occurredAt, dateFormatter)
+                        )
+                        if (index < transactions.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentTransactionRow(
+    transaction: HomeTransactionItemUiModel,
+    dateText: String
+) {
+    val (iconRes, iconContainerColor, iconTintColor, amountColor) = when (transaction.type) {
+        HomeTransactionType.INCOME -> QuadStyle(
+            iconRes = R.drawable.ic_arrow_downward,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            tintColor = MaterialTheme.colorScheme.primary,
+            amountColor = MaterialTheme.colorScheme.primary
+        )
+
+        HomeTransactionType.EXPENSE -> QuadStyle(
+            iconRes = R.drawable.ic_arrow_upward,
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            tintColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            amountColor = MaterialTheme.colorScheme.onSurface
+        )
+
+        HomeTransactionType.TRANSFER -> QuadStyle(
+            iconRes = R.drawable.ic_swap_horiz,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            tintColor = MaterialTheme.colorScheme.secondary,
+            amountColor = MaterialTheme.colorScheme.onSurface
+        )
+    }
+
+    val titleText = when (val title = transaction.title) {
+        is HomeTransactionTitle.Resolved -> title.text
+        HomeTransactionTitle.IncomeDefault -> stringResource(R.string.home_transaction_type_income)
+        HomeTransactionTitle.ExpenseDefault -> stringResource(R.string.home_transaction_type_expense)
+        HomeTransactionTitle.TransferDefault -> stringResource(R.string.home_transaction_type_transfer)
+        HomeTransactionTitle.TransferFee -> stringResource(R.string.home_transaction_transfer_fee)
+        HomeTransactionTitle.UnavailableCategory -> stringResource(R.string.home_transaction_archived_category)
+    }
+
+    val unknownAccount = stringResource(R.string.home_transaction_unknown_account)
+    val accountText = when (val label = transaction.accountLabel) {
+        is HomeTransactionAccountLabel.Single -> label.accountName.ifBlank { unknownAccount }
+        is HomeTransactionAccountLabel.Transfer -> {
+            val source = label.sourceAccountName.ifBlank { unknownAccount }
+            val destination = label.destinationAccountName.ifBlank { unknownAccount }
+            "$source → $destination"
+        }
+    }
+
+    val typeDescription = when (transaction.type) {
+        HomeTransactionType.INCOME -> stringResource(R.string.home_transaction_type_income)
+        HomeTransactionType.EXPENSE -> stringResource(R.string.home_transaction_type_expense)
+        HomeTransactionType.TRANSFER -> stringResource(R.string.home_transaction_type_transfer)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("home_transaction_row_${transaction.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(iconContainerColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = typeDescription,
+                tint = iconTintColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$accountText · $dateText",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            transaction.note?.let { note ->
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = transaction.amountDisplay,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor,
+                maxLines = 1
+            )
+            transaction.secondaryAmountDisplay?.let { received ->
+                Text(
+                    text = "→ $received",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeEmptyCard(
+    title: String,
+    message: String,
+    actionLabel: String,
+    actionTestTag: String,
+    onAction: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            TextButton(
+                onClick = onAction,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.testTag(actionTestTag)
+            ) {
+                Text(text = actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeLoadingState(modifier: Modifier = Modifier) {
+    val loadingDescription = stringResource(R.string.home_loading_cd)
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.semantics { contentDescription = loadingDescription },
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun HomeFullErrorState(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.home_error_title),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.testTag("home_retry_button")
+        ) {
+            Text(text = stringResource(R.string.home_action_retry))
+        }
+    }
+}
+
+@Composable
+private fun HomeErrorBanner(
+    message: String,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.testTag("home_banner_retry_button")
+            ) {
+                Text(text = stringResource(R.string.home_action_retry))
+            }
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.home_action_dismiss))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeInfoBanner(
+    message: String,
+    onDismiss: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.home_action_dismiss))
+            }
+        }
+    }
+}
+
+@Composable
+private fun observationErrorText(error: HomeObservationError): String = when (error) {
+    HomeObservationError.ACCOUNTS -> stringResource(R.string.home_error_accounts)
+    HomeObservationError.TRANSACTIONS -> stringResource(R.string.home_error_transactions)
+    HomeObservationError.ALL -> stringResource(R.string.home_error_title)
+}
+
+private fun formatAccountType(rawType: String): String =
+    rawType.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
+
+private fun formatDate(instant: Instant, formatter: DateTimeFormatter): String =
+    formatter.format(instant)
+
+private data class QuadStyle(
+    val iconRes: Int,
+    val containerColor: androidx.compose.ui.graphics.Color,
+    val tintColor: androidx.compose.ui.graphics.Color,
+    val amountColor: androidx.compose.ui.graphics.Color
+)

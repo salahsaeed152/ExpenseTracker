@@ -13,3 +13,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Keystores and local credentials
+*.jks
+*.keystore
+debug.keystore.base64
+.env
+.env.*
+
+# Build outputs and compiler caches
+.build-outputs/
+.kotlin/

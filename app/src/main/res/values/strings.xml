@@ -1,3 +1,41 @@
 <resources>
     <string name="app_name">Expense Tracker</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_accounts">Accounts</string>
+    <string name="cd_add_transaction">Add transaction</string>
+
+    <string name="home_title">Home</string>
+    <string name="home_subtitle">Accounts and recent activity</string>
+    <string name="home_quick_add_transaction">Add transaction</string>
+    <string name="home_quick_view_accounts">Accounts</string>
+
+    <string name="home_accounts_section_title">Active accounts</string>
+    <string name="home_accounts_see_all">See all</string>
+    <plurals name="home_active_accounts_count">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <string name="home_accounts_empty_title">No active accounts yet</string>
+    <string name="home_accounts_empty_message">Add an account to start recording transactions.</string>
+    <string name="home_accounts_empty_action">Open accounts</string>
+
+    <string name="home_recent_transactions_title">Recent transactions</string>
+    <string name="home_transactions_empty_title">No transactions yet</string>
+    <string name="home_transactions_empty_message">Recorded income, expenses, and transfers will appear here.</string>
+    <string name="home_transactions_empty_action">Add transaction</string>
+
+    <string name="home_transaction_type_income">Income</string>
+    <string name="home_transaction_type_expense">Expense</string>
+    <string name="home_transaction_type_transfer">Transfer</string>
+    <string name="home_transaction_transfer_fee">Transfer fee</string>
+    <string name="home_transaction_unknown_account">Unknown account</string>
+    <string name="home_transaction_archived_category">Unavailable category</string>
+
+    <string name="home_loading_cd">Loading home dashboard</string>
+    <string name="home_error_title">Unable to load dashboard data</string>
+    <string name="home_error_accounts">Couldn\'t load accounts.</string>
+    <string name="home_error_transactions">Couldn\'t load recent transactions.</string>
+    <string name="home_error_categories">Some category names are currently unavailable.</string>
+    <string name="home_action_retry">Retry</string>
+    <string name="home_action_dismiss">Dismiss</string>
 </resources>

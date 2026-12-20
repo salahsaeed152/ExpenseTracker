@@ -45,7 +45,8 @@ fun AccountsContent(
     onRenameAccount: (AccountUiModel) -> Unit,
     onArchiveAccount: (AccountUiModel) -> Unit,
     onDismissMutationError: () -> Unit,
-    onDismissObservationError: () -> Unit
+    onDismissObservationError: () -> Unit,
+    showBackButton: Boolean = true
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
@@ -55,7 +56,7 @@ fun AccountsContent(
                 .fillMaxSize()
                 .padding(contentPadding)
         ) {
-            AccountsHeader(onBack = onBack)
+            AccountsHeader(onBack = onBack, showBackButton = showBackButton)
             uiState.mutationError?.let {
                 MutationErrorBanner(it, onDismiss = onDismissMutationError)
             }
@@ -124,16 +125,21 @@ fun AccountsContent(
 }
 
 @Composable
-private fun AccountsHeader(onBack: () -> Unit) {
+private fun AccountsHeader(
+    onBack: () -> Unit,
+    showBackButton: Boolean
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (showBackButton) 12.dp else 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = onBack) {
-            Text("Back")
+        if (showBackButton) {
+            TextButton(onClick = onBack) {
+                Text("Back")
+            }
         }
         Text(
             text = "Accounts",

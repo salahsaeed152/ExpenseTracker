@@ -14,7 +14,8 @@ fun AccountsScreen(
     viewModel: AccountsViewModel,
     onBack: () -> Unit,
     onAccountSelected: (String) -> Unit,
-    onAccountActions: (String) -> Unit
+    onAccountActions: (String) -> Unit,
+    showBackButton: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isAddAccountSheetVisible by remember { mutableStateOf(false) }
@@ -24,6 +25,7 @@ fun AccountsScreen(
     AccountsContent(
         uiState = uiState,
         onBack = onBack,
+        showBackButton = showBackButton,
         onAddAccount = {
             viewModel.clearMutationError()
             isAddAccountSheetVisible = true
