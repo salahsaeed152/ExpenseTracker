@@ -1,0 +1,125 @@
+package com.ward.expensetracker.feature.transactions.data.repository
+
+import androidx.room3.withWriteTransaction
+import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.domain.model.CategoryType
+import com.ward.expensetracker.domain.model.ExpenseTransaction
+import com.ward.expensetracker.domain.model.IncomeTransaction
+import com.ward.expensetracker.domain.model.Transaction
+import com.ward.expensetracker.domain.model.TransferTransaction
+import com.ward.expensetracker.feature.accounts.data.local.toDomain as accountToDomain
+import com.ward.expensetracker.feature.categories.data.local.toDomain as categoryToDomain
+import com.ward.expensetracker.feature.transactions.data.local.toDomain
+import com.ward.expensetracker.feature.transactions.data.local.toEntity
+import com.ward.expensetracker.feature.transactions.domain.repository.*
+import java.time.Instant
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class RoomTransactionRepository @Inject constructor(
+    private val database: ExpenseTrackerDatabase
+) : TransactionRepository {
+    private val accountDao = database.accountDao()
+    private val categoryDao = database.categoryDao()
+    private val transactionDao = database.transactionDao()
+
+    override fun observeAll(): Flow<List<Transaction>> =
+        transactionDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeForAccount(accountId: String): Flow<List<Transaction>> =
+        transactionDao.observeForAccount(accountId).map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun getById(id: String): Transaction? =
+        transactionDao.findById(id)?.toDomain()
+
+    override suspend fun create(transaction: Transaction) {
+        database.withWriteTransaction {
+            if (transactionDao.findById(transaction.id) != null) {
+                throw TransactionAlreadyExistsException(transaction.id)
+            }
+
+            when (transaction) {
+                is IncomeTransaction -> {
+                    validateAccount(transaction.destinationAccountId, transaction.amount.currency.code)
+                    transaction.categoryId?.let {
+                        validateCategory(it, CategoryType.INCOME)
+                    }
+                }
+
+                is ExpenseTransaction -> {
+                    transaction.transferFeeForId?.let { transferId ->
+                        validateTransferFee(transaction, transferId)
+                    }
+                    validateAccount(transaction.sourceAccountId, transaction.amount.currency.code)
+                    validateCategory(transaction.categoryId, CategoryType.EXPENSE)
+                }
+
+                is TransferTransaction -> {
+                    validateAccount(transaction.sourceAccountId, transaction.sentAmount.currency.code)
+                    validateAccount(
+                        transaction.destinationAccountId,
+                        transaction.receivedAmount.currency.code
+                    )
+                }
+            }
+
+            transactionDao.insert(transaction.toEntity())
+        }
+    }
+
+    override suspend fun void(id: String, voidedAt: Instant) {
+        database.withWriteTransaction {
+            val row = transactionDao.findById(id) ?: throw TransactionNotFoundException(id)
+            val transaction = row.toDomain()
+            if (transaction.voidedAt != null) throw TransactionAlreadyVoidedException(id)
+            if (voidedAt.isBefore(transaction.createdAt)) {
+                throw InvalidVoidTimestampException(id, voidedAt)
+            }
+
+            val changed = transactionDao.voidTransaction(id, voidedAt.toEpochMilli())
+            if (changed != 1) {
+                // The write transaction prevents another writer from changing this row between
+                // lookup and update. Treat an unexpected row count as a persistence failure.
+                error("Voiding transaction '$id' affected $changed rows after validation")
+            }
+        }
+    }
+
+    private suspend fun validateAccount(accountId: String, currencyCode: String) {
+        val row = accountDao.findById(accountId) ?: throw ReferencedAccountNotFoundException(accountId)
+        val account = row.accountToDomain()
+        if (account.archivedAt != null) throw ReferencedAccountArchivedException(accountId)
+        if (account.currency.code != currencyCode) {
+            throw TransactionAccountCurrencyMismatchException(accountId)
+        }
+    }
+
+    private suspend fun validateCategory(categoryId: String, expectedType: CategoryType) {
+        val row = categoryDao.findById(categoryId)
+            ?: throw ReferencedCategoryNotFoundException(categoryId)
+        val category = row.categoryToDomain()
+        if (category.archivedAt != null) throw ReferencedCategoryArchivedException(categoryId)
+        if (category.type != expectedType) {
+            throw TransactionCategoryTypeMismatchException(categoryId)
+        }
+    }
+
+    private suspend fun validateTransferFee(fee: ExpenseTransaction, transferId: String) {
+        val parentRow = transactionDao.findById(transferId)
+            ?: throw TransferFeeParentNotFoundException(transferId)
+        val parent = parentRow.toDomain()
+        val transfer = parent as? TransferTransaction
+            ?: throw TransferFeeParentIsNotTransferException(transferId)
+        if (transfer.voidedAt != null) throw TransferFeeParentVoidedException(transferId)
+        if (fee.sourceAccountId != transfer.sourceAccountId) {
+            throw TransferFeeSourceAccountMismatchException(transferId)
+        }
+        if (fee.amount.currency != transfer.sentAmount.currency) {
+            throw TransferFeeCurrencyMismatchException(transferId)
+        }
+        if (transactionDao.findTransferFeeForId(transferId) != null) {
+            throw TransferFeeAlreadyExistsException(transferId)
+        }
+    }
+}

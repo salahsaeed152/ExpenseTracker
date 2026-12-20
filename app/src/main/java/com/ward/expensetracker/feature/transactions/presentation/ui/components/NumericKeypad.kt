@@ -1,0 +1,143 @@
+package com.ward.expensetracker.feature.transactions.presentation.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val KeypadKeyBackground = Color(0xFFF1F4F3)
+private val KeypadKeyText = Color(0xFF181C1C)
+
+sealed interface NumericKeypadKey {
+    data class Digit(val digit: Char) : NumericKeypadKey
+    data object Decimal : NumericKeypadKey
+    data object Backspace : NumericKeypadKey
+}
+
+fun applyNumericKeypadKey(
+    current: String,
+    key: NumericKeypadKey,
+    maxDecimalPlaces: Int
+): String = when (key) {
+    NumericKeypadKey.Backspace -> current.dropLast(1)
+    NumericKeypadKey.Decimal -> when {
+        '.' in current -> current
+        current.isEmpty() -> "0."
+        else -> "$current."
+    }
+    is NumericKeypadKey.Digit -> {
+        require(key.digit in '0'..'9') { "Unsupported keypad digit: ${key.digit}" }
+        when {
+            current == "0" -> key.digit.toString()
+            '.' in current -> {
+                val decimalCount = current.substringAfter('.').length
+                if (decimalCount >= maxDecimalPlaces) current else current + key.digit
+            }
+            else -> current + key.digit
+        }
+    }
+}
+
+@Composable
+fun NumericKeypad(
+    onKeyPressed: (NumericKeypadKey) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val rows = listOf(
+        listOf(
+            NumericKeypadKey.Digit('1'),
+            NumericKeypadKey.Digit('2'),
+            NumericKeypadKey.Digit('3')
+        ),
+        listOf(
+            NumericKeypadKey.Digit('4'),
+            NumericKeypadKey.Digit('5'),
+            NumericKeypadKey.Digit('6')
+        ),
+        listOf(
+            NumericKeypadKey.Digit('7'),
+            NumericKeypadKey.Digit('8'),
+            NumericKeypadKey.Digit('9')
+        ),
+        listOf(
+            NumericKeypadKey.Decimal,
+            NumericKeypadKey.Digit('0'),
+            NumericKeypadKey.Backspace
+        )
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("numeric_keypad"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { key ->
+                    KeypadButton(
+                        key = key,
+                        onClick = { onKeyPressed(key) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeypadButton(
+    key: NumericKeypadKey,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (label, tag, description) = when (key) {
+        is NumericKeypadKey.Digit -> Triple(
+            key.digit.toString(),
+            "keypad_key_${key.digit}",
+            key.digit.toString()
+        )
+        NumericKeypadKey.Decimal -> Triple(".", "keypad_key_dot", "Decimal point")
+        NumericKeypadKey.Backspace -> Triple("⌫", "keypad_key_backspace", "Backspace")
+    }
+
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(KeypadKeyBackground)
+            .testTag(tag)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = KeypadKeyText,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}

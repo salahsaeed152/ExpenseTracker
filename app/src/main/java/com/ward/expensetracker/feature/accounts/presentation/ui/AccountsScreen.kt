@@ -1,0 +1,89 @@
+package com.ward.expensetracker.feature.accounts.presentation.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsViewModel
+
+@Composable
+fun AccountsScreen(
+    viewModel: AccountsViewModel,
+    onBack: () -> Unit,
+    onAccountSelected: (String) -> Unit,
+    onAccountActions: (String) -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var isAddAccountSheetVisible by remember { mutableStateOf(false) }
+    var accountToRename by remember { mutableStateOf<AccountUiModel?>(null) }
+    var accountToArchive by remember { mutableStateOf<AccountUiModel?>(null) }
+
+    AccountsContent(
+        uiState = uiState,
+        onBack = onBack,
+        onAddAccount = {
+            viewModel.clearMutationError()
+            isAddAccountSheetVisible = true
+        },
+        onAccountSelected = onAccountSelected,
+        onAccountActions = onAccountActions,
+        onRenameAccount = {
+            viewModel.clearMutationError()
+            accountToRename = it
+        },
+        onArchiveAccount = {
+            viewModel.clearMutationError()
+            accountToArchive = it
+        },
+        onDismissMutationError = viewModel::clearMutationError,
+        onDismissObservationError = viewModel::clearObservationError
+    )
+
+    if (isAddAccountSheetVisible) {
+        AddAccountBottomSheet(
+            uiState = uiState,
+            onCreateAccount = { name, type, currency, onSuccess ->
+                viewModel.createAccount(name, type, currency, onSuccess)
+            },
+            onDismissMutationError = viewModel::clearMutationError,
+            onDismiss = {
+                viewModel.clearMutationError()
+                isAddAccountSheetVisible = false
+            },
+            onCreated = { isAddAccountSheetVisible = false }
+        )
+    }
+
+    accountToRename?.let { account ->
+        RenameAccountDialog(
+            account = account,
+            uiState = uiState,
+            onUpdateName = { id, name, onSuccess ->
+                viewModel.updateAccountName(id, name, onSuccess)
+            },
+            onDismissMutationError = viewModel::clearMutationError,
+            onDismiss = {
+                viewModel.clearMutationError()
+                accountToRename = null
+            },
+            onUpdated = { accountToRename = null }
+        )
+    }
+
+    accountToArchive?.let { account ->
+        ArchiveAccountDialog(
+            account = account,
+            uiState = uiState,
+            onArchive = { id, onSuccess -> viewModel.archiveAccount(id, onSuccess) },
+            onDismissMutationError = viewModel::clearMutationError,
+            onDismiss = {
+                viewModel.clearMutationError()
+                accountToArchive = null
+            },
+            onArchived = { accountToArchive = null }
+        )
+    }
+}

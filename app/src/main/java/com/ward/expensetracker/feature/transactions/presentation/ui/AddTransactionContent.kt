@@ -1,0 +1,1015 @@
+package com.ward.expensetracker.feature.transactions.presentation.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.CategoryUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormField
+import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormType
+import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormValidationError
+import com.ward.expensetracker.feature.transactions.presentation.ui.components.NumericKeypad
+import com.ward.expensetracker.feature.transactions.presentation.ui.components.applyNumericKeypadKey
+import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionObservationError
+import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionSubmissionError
+import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionUiState
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private val ScreenBackground = Color(0xFFF4F8F7)
+private val PrimaryTeal = Color(0xFF0F766E)
+private val SelectedCategoryBg = Color(0xFFCCFBF1)
+private val TypeSelectorBg = Color(0xFFE6EFED)
+private val PrimaryText = Color(0xFF0F1F1D)
+private val SecondaryText = Color(0xFF64748B)
+private val BorderColor = Color(0xFFE3ECEA)
+private val WhiteSurface = Color(0xFFFFFFFF)
+
+private const val AMOUNT_MAX_DECIMAL_PLACES = 2
+private const val RATE_MAX_DECIMAL_PLACES = 8
+
+enum class AccountPickerTarget {
+    SOURCE,
+    DESTINATION
+}
+
+private enum class NumericInputTarget {
+    AMOUNT,
+    RECEIVED_AMOUNT,
+    TRANSFER_RATE,
+    REPORTING_RATE
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddTransactionContent(
+    uiState: AddTransactionUiState,
+    accountPickerTarget: AccountPickerTarget?,
+    onBack: () -> Unit,
+    onTypeSelected: (TransactionFormType?) -> Unit,
+    onAccountPickerRequested: (AccountPickerTarget) -> Unit,
+    onAccountPickerDismissed: () -> Unit,
+    onAccountSelected: (AccountPickerTarget, String) -> Unit,
+    onCategorySelected: (String?) -> Unit,
+    onAmountChanged: (String) -> Unit,
+    onReceivedAmountChanged: (String) -> Unit,
+    onReportingRateChanged: (String) -> Unit,
+    onTransferRateChanged: (String) -> Unit,
+    onNoteChanged: (String) -> Unit,
+    onRetryAccounts: () -> Unit,
+    onRetryCategories: () -> Unit,
+    onClearValidationError: () -> Unit,
+    onClearSubmissionError: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    var activeNumericTarget by rememberSaveable { mutableStateOf(NumericInputTarget.AMOUNT) }
+    var isNoteFocused by remember { mutableStateOf(false) }
+
+    val isTransfer = uiState.form.type == TransactionFormType.TRANSFER
+    val sourceAccount = uiState.accounts.firstOrNull { it.id == uiState.form.sourceAccountId }
+    val destinationAccount = uiState.accounts.firstOrNull { it.id == uiState.form.destinationAccountId }
+    val selectedAccount = when (uiState.form.type) {
+        TransactionFormType.INCOME -> destinationAccount
+        TransactionFormType.EXPENSE, TransactionFormType.TRANSFER -> sourceAccount
+        null -> null
+    }
+    val isCrossCurrencyTransfer = isTransfer &&
+        sourceAccount != null &&
+        destinationAccount != null &&
+        sourceAccount.currencyCode != destinationAccount.currencyCode
+    val showReportingRate = !isTransfer &&
+        selectedAccount != null &&
+        selectedAccount.currencyCode != "EGP"
+
+    val visibleNumericTargets = remember(isCrossCurrencyTransfer, showReportingRate) {
+        buildSet {
+            add(NumericInputTarget.AMOUNT)
+            if (isCrossCurrencyTransfer) {
+                add(NumericInputTarget.RECEIVED_AMOUNT)
+                add(NumericInputTarget.TRANSFER_RATE)
+            }
+            if (showReportingRate) {
+                add(NumericInputTarget.REPORTING_RATE)
+            }
+        }
+    }
+
+    LaunchedEffect(visibleNumericTargets) {
+        if (activeNumericTarget !in visibleNumericTargets) {
+            activeNumericTarget = NumericInputTarget.AMOUNT
+        }
+    }
+
+    val effectiveNumericTarget = activeNumericTarget.takeIf { it in visibleNumericTargets }
+        ?: NumericInputTarget.AMOUNT
+
+    val selectNumericTarget: (NumericInputTarget) -> Unit = { target ->
+        if (target in visibleNumericTargets) {
+            focusManager.clearFocus()
+            activeNumericTarget = target
+        }
+    }
+
+    val amountError = uiState.validationError.fieldError(TransactionFormField.AMOUNT)
+    val receivedAmountError = uiState.validationError.fieldError(TransactionFormField.RECEIVED_AMOUNT)
+    val reportingRateError = uiState.validationError.fieldError(TransactionFormField.REPORTING_RATE)
+    val transferRateError = uiState.validationError.fieldError(TransactionFormField.TRANSFER_RATE)
+    val sourceAccountError = uiState.validationError.fieldError(TransactionFormField.SOURCE_ACCOUNT)
+    val destinationAccountError = uiState.validationError.fieldError(TransactionFormField.DESTINATION_ACCOUNT)
+        ?: if (uiState.validationError == TransactionFormValidationError.SameAccountTransfer) {
+            TransactionFormValidationError.SameAccountTransfer.messageForUi()
+        } else {
+            null
+        }
+    val categoryError = uiState.validationError.fieldError(TransactionFormField.CATEGORY)
+
+    Scaffold(
+        containerColor = ScreenBackground,
+        contentWindowInsets = WindowInsets.navigationBars,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Add transaction",
+                        color = PrimaryText,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                navigationIcon = {
+                    TextButton(
+                        onClick = onBack,
+                        modifier = Modifier.semantics { contentDescription = "Back" }
+                    ) {
+                        Text("✕", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ScreenBackground)
+            )
+        },
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ScreenBackground)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val hasVisibleFieldError = amountError != null ||
+                    receivedAmountError != null ||
+                    reportingRateError != null ||
+                    transferRateError != null ||
+                    sourceAccountError != null ||
+                    destinationAccountError != null ||
+                    categoryError != null
+
+                if (!hasVisibleFieldError) {
+                    uiState.validationError?.let { error ->
+                        ErrorMessage(
+                            text = error.messageForUi(),
+                            onDismiss = onClearValidationError,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                uiState.submissionError?.let { error ->
+                    ErrorMessage(
+                        text = error.messageForUi(),
+                        onDismiss = onClearSubmissionError,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (!isNoteFocused) {
+                    NumericKeypad(
+                        onKeyPressed = { key ->
+                            val target = activeNumericTarget.takeIf { it in visibleNumericTargets }
+                                ?: NumericInputTarget.AMOUNT
+                            when (target) {
+                                NumericInputTarget.AMOUNT -> onAmountChanged(
+                                    applyNumericKeypadKey(
+                                        uiState.form.amountText,
+                                        key,
+                                        AMOUNT_MAX_DECIMAL_PLACES
+                                    )
+                                )
+                                NumericInputTarget.RECEIVED_AMOUNT -> onReceivedAmountChanged(
+                                    applyNumericKeypadKey(
+                                        uiState.form.receivedAmountText,
+                                        key,
+                                        AMOUNT_MAX_DECIMAL_PLACES
+                                    )
+                                )
+                                NumericInputTarget.TRANSFER_RATE -> onTransferRateChanged(
+                                    applyNumericKeypadKey(
+                                        uiState.form.transferRateText,
+                                        key,
+                                        RATE_MAX_DECIMAL_PLACES
+                                    )
+                                )
+                                NumericInputTarget.REPORTING_RATE -> onReportingRateChanged(
+                                    applyNumericKeypadKey(
+                                        uiState.form.reportingRateText,
+                                        key,
+                                        RATE_MAX_DECIMAL_PLACES
+                                    )
+                                )
+                            }
+                        }
+                    )
+                }
+
+                Button(
+                    onClick = onSubmit,
+                    enabled = !uiState.isSubmitting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("save_transaction")
+                        .height(54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryTeal,
+                        contentColor = WhiteSurface
+                    )
+                ) {
+                    if (uiState.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .semantics { contentDescription = "Saving transaction" },
+                            strokeWidth = 2.dp,
+                            color = WhiteSurface
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Saving…", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text("✓  Save transaction", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            TransactionTypeSelector(
+                selectedType = uiState.form.type,
+                onTypeSelected = onTypeSelected
+            )
+
+            AmountDisplaySection(
+                label = if (isCrossCurrencyTransfer) "Sent amount" else "Amount",
+                amountText = uiState.form.amountText,
+                currencyCode = selectedAccount?.currencyCode,
+                isActive = effectiveNumericTarget == NumericInputTarget.AMOUNT && !isNoteFocused,
+                error = amountError,
+                fieldTestTag = "transaction_amount",
+                onClick = { selectNumericTarget(NumericInputTarget.AMOUNT) }
+            )
+
+            if (isCrossCurrencyTransfer) {
+                NumericInputRowCard(
+                    label = "Received amount (${destinationAccount.currencyCode})",
+                    value = uiState.form.receivedAmountText,
+                    prefix = destinationAccount.currencyCode,
+                    placeholder = "0.00",
+                    helperText = null,
+                    isActive = effectiveNumericTarget == NumericInputTarget.RECEIVED_AMOUNT && !isNoteFocused,
+                    error = receivedAmountError,
+                    fieldTestTag = "transaction_received_amount",
+                    onClick = { selectNumericTarget(NumericInputTarget.RECEIVED_AMOUNT) }
+                )
+                NumericInputRowCard(
+                    label = "Transfer rate",
+                    value = uiState.form.transferRateText,
+                    prefix = null,
+                    placeholder = "0.00",
+                    helperText = "1 ${sourceAccount.currencyCode} = ? ${destinationAccount.currencyCode}",
+                    isActive = effectiveNumericTarget == NumericInputTarget.TRANSFER_RATE && !isNoteFocused,
+                    error = transferRateError,
+                    fieldTestTag = "transaction_transfer_rate",
+                    onClick = { selectNumericTarget(NumericInputTarget.TRANSFER_RATE) }
+                )
+            } else if (showReportingRate) {
+                NumericInputRowCard(
+                    label = "Reporting rate",
+                    value = uiState.form.reportingRateText,
+                    prefix = null,
+                    placeholder = "0.00",
+                    helperText = "1 ${selectedAccount.currencyCode} = ? EGP",
+                    isActive = effectiveNumericTarget == NumericInputTarget.REPORTING_RATE && !isNoteFocused,
+                    error = reportingRateError,
+                    fieldTestTag = "transaction_reporting_rate",
+                    onClick = { selectNumericTarget(NumericInputTarget.REPORTING_RATE) }
+                )
+            }
+
+            if (!isTransfer) {
+                CategorySection(
+                    type = uiState.form.type,
+                    categories = uiState.availableCategories,
+                    selectedId = uiState.form.categoryId,
+                    isLoading = uiState.isLoadingCategories,
+                    observationError = uiState.categoriesObservationError,
+                    error = categoryError,
+                    onSelected = onCategorySelected,
+                    onRetry = onRetryCategories
+                )
+            }
+
+            FieldsCard(
+                isTransfer = isTransfer,
+                type = uiState.form.type,
+                sourceAccount = sourceAccount,
+                destinationAccount = destinationAccount,
+                selectedAccount = selectedAccount,
+                sourceAccountError = sourceAccountError,
+                destinationAccountError = destinationAccountError,
+                isLoadingAccounts = uiState.isLoadingAccounts,
+                accountsObservationError = uiState.accountsObservationError,
+                accountCount = uiState.accounts.size,
+                noteText = uiState.form.noteText,
+                onPickAccount = { target ->
+                    focusManager.clearFocus()
+                    onAccountPickerRequested(target)
+                },
+                onRetryAccounts = onRetryAccounts,
+                onNoteChanged = onNoteChanged,
+                onNoteFocusChanged = { isNoteFocused = it },
+                onClearFocus = { focusManager.clearFocus() }
+            )
+        }
+    }
+
+    if (accountPickerTarget != null) {
+        val disabledId = if (isTransfer) {
+            when (accountPickerTarget) {
+                AccountPickerTarget.SOURCE -> uiState.form.destinationAccountId
+                AccountPickerTarget.DESTINATION -> uiState.form.sourceAccountId
+            }
+        } else {
+            null
+        }
+        AccountSelectionSheet(
+            title = when (accountPickerTarget) {
+                AccountPickerTarget.SOURCE -> "Select source account"
+                AccountPickerTarget.DESTINATION -> "Select destination account"
+            },
+            accounts = uiState.accounts,
+            disabledAccountId = disabledId,
+            isLoading = uiState.isLoadingAccounts,
+            observationError = uiState.accountsObservationError,
+            onRetry = onRetryAccounts,
+            onSelect = { id -> onAccountSelected(accountPickerTarget, id) },
+            onDismiss = onAccountPickerDismissed
+        )
+    }
+}
+
+@Composable
+private fun TransactionTypeSelector(
+    selectedType: TransactionFormType?,
+    onTypeSelected: (TransactionFormType?) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(TypeSelectorBg, RoundedCornerShape(14.dp))
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        listOf(
+            TransactionFormType.EXPENSE,
+            TransactionFormType.INCOME,
+            TransactionFormType.TRANSFER
+        ).forEach { type ->
+            val selected = selectedType == type
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .testTag("transaction_type_${type.name.lowercase()}")
+                    .background(
+                        color = if (selected) PrimaryTeal else Color.Transparent,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .selectable(
+                        selected = selected,
+                        onClick = { onTypeSelected(type) },
+                        role = Role.RadioButton
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = type.name.lowercase().replaceFirstChar(Char::uppercase),
+                    color = if (selected) WhiteSurface else SecondaryText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmountDisplaySection(
+    label: String,
+    amountText: String,
+    currencyCode: String?,
+    isActive: Boolean,
+    error: String?,
+    fieldTestTag: String,
+    onClick: () -> Unit
+) {
+    val borderColor = when {
+        error != null -> MaterialTheme.colorScheme.error
+        isActive -> PrimaryTeal
+        else -> BorderColor
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = if (currencyCode == null) label else "$label ($currencyCode)",
+            color = SecondaryText,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .testTag(fieldTestTag)
+                .clickable(role = Role.Button, onClick = onClick),
+            shape = RoundedCornerShape(20.dp),
+            color = WhiteSurface,
+            border = BorderStroke(if (isActive || error != null) 1.5.dp else 1.dp, borderColor)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                if (currencyCode != null) {
+                    Text(
+                        text = currencyCode,
+                        color = SecondaryText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = amountText.ifEmpty { "0.00" },
+                    color = if (amountText.isEmpty()) SecondaryText else PrimaryText,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        if (error != null) {
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategorySection(
+    type: TransactionFormType?,
+    categories: List<CategoryUiModel>,
+    selectedId: String?,
+    isLoading: Boolean,
+    observationError: AddTransactionObservationError?,
+    error: String?,
+    onSelected: (String?) -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = if (type == TransactionFormType.EXPENSE) "Category (required)" else "Category (optional)",
+            color = PrimaryText,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (isLoading && categories.isEmpty()) {
+            Text("Loading categories…", color = SecondaryText, style = MaterialTheme.typography.bodySmall)
+        } else if (categories.isEmpty()) {
+            Text(
+                text = if (type == TransactionFormType.EXPENSE) {
+                    "No expense categories available."
+                } else {
+                    "No income categories available."
+                },
+                color = SecondaryText,
+                fontSize = 12.sp
+            )
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { category ->
+                    val selected = selectedId == category.id
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .testTag("transaction_category_${category.id}")
+                            .clickable { onSelected(if (selected) null else category.id) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) SelectedCategoryBg else WhiteSurface,
+                        border = BorderStroke(1.dp, if (selected) PrimaryTeal else BorderColor)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(
+                                        color = if (selected) PrimaryTeal else SecondaryText,
+                                        shape = CircleShape
+                                    )
+                            )
+                            Text(
+                                text = category.name,
+                                color = if (selected) PrimaryTeal else PrimaryText,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (observationError != null) ObservationMessage("Categories could not be loaded.", onRetry)
+        if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun FieldsCard(
+    isTransfer: Boolean,
+    type: TransactionFormType?,
+    sourceAccount: AccountUiModel?,
+    destinationAccount: AccountUiModel?,
+    selectedAccount: AccountUiModel?,
+    sourceAccountError: String?,
+    destinationAccountError: String?,
+    isLoadingAccounts: Boolean,
+    accountsObservationError: AddTransactionObservationError?,
+    accountCount: Int,
+    noteText: String,
+    onPickAccount: (AccountPickerTarget) -> Unit,
+    onRetryAccounts: () -> Unit,
+    onNoteChanged: (String) -> Unit,
+    onNoteFocusChanged: (Boolean) -> Unit,
+    onClearFocus: () -> Unit
+) {
+    val today = LocalDate.now().format(
+        DateTimeFormatter.ofPattern("d MMM yyyy", LocalLocale.current.platformLocale)
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = WhiteSurface,
+        border = BorderStroke(1.dp, BorderColor)
+    ) {
+        Column(modifier = Modifier.padding(4.dp)) {
+            if (isTransfer) {
+                AccountFieldRow(
+                    label = "From account",
+                    account = sourceAccount,
+                    error = sourceAccountError,
+                    pickerTestTag = "transaction_source_account_picker",
+                    onClick = { onPickAccount(AccountPickerTarget.SOURCE) }
+                )
+                HorizontalDivider(color = BorderColor)
+                AccountFieldRow(
+                    label = "To account",
+                    account = destinationAccount,
+                    error = destinationAccountError,
+                    pickerTestTag = "transaction_destination_account_picker",
+                    onClick = { onPickAccount(AccountPickerTarget.DESTINATION) }
+                )
+            } else {
+                val target = if (type == TransactionFormType.INCOME) {
+                    AccountPickerTarget.DESTINATION
+                } else {
+                    AccountPickerTarget.SOURCE
+                }
+                val accountError = if (type == TransactionFormType.INCOME) {
+                    destinationAccountError
+                } else {
+                    sourceAccountError
+                }
+                AccountFieldRow(
+                    label = if (type == TransactionFormType.INCOME) "To account" else "From account",
+                    account = selectedAccount,
+                    error = accountError,
+                    pickerTestTag = "transaction_account_picker",
+                    onClick = { onPickAccount(target) }
+                )
+            }
+
+            if (isLoadingAccounts || accountsObservationError != null || accountCount == 0) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    AccountObservationStatus(
+                        isLoading = isLoadingAccounts,
+                        observationError = accountsObservationError,
+                        accountCount = accountCount,
+                        onRetry = onRetryAccounts
+                    )
+                }
+            }
+
+            HorizontalDivider(color = BorderColor)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Date", color = SecondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(today, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            HorizontalDivider(color = BorderColor)
+
+            OutlinedTextField(
+                value = noteText,
+                onValueChange = onNoteChanged,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("transaction_note")
+                    .onFocusChanged { onNoteFocusChanged(it.isFocused) },
+                label = { Text("Note (optional)", color = SecondaryText) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = PrimaryText,
+                    unfocusedTextColor = PrimaryText,
+                    cursorColor = PrimaryTeal
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onClearFocus() })
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountFieldRow(
+    label: String,
+    account: AccountUiModel?,
+    error: String?,
+    pickerTestTag: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(pickerTestTag)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = SecondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = account?.name ?: "Select account",
+                        color = if (account != null) PrimaryText else SecondaryText,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (account != null) {
+                        Text(
+                            text = "${account.type.name} · ${account.currencyCode}",
+                            color = SecondaryText,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                Text("⌄", color = SecondaryText, fontSize = 14.sp)
+            }
+        }
+        if (error != null) {
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun NumericInputRowCard(
+    label: String,
+    value: String,
+    prefix: String?,
+    placeholder: String,
+    helperText: String?,
+    isActive: Boolean,
+    error: String?,
+    fieldTestTag: String,
+    onClick: () -> Unit
+) {
+    val borderColor = when {
+        error != null -> MaterialTheme.colorScheme.error
+        isActive -> PrimaryTeal
+        else -> BorderColor
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .testTag(fieldTestTag)
+                .clickable(role = Role.Button, onClick = onClick),
+            shape = RoundedCornerShape(16.dp),
+            color = WhiteSurface,
+            border = BorderStroke(if (isActive || error != null) 1.5.dp else 1.dp, borderColor)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, color = SecondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    if (helperText != null) {
+                        Text(helperText, color = SecondaryText, fontSize = 11.sp)
+                    }
+                }
+                Text(
+                    text = when {
+                        value.isEmpty() -> placeholder
+                        prefix != null -> "$prefix $value"
+                        else -> value
+                    },
+                    color = if (value.isEmpty()) SecondaryText else PrimaryText,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        if (error != null) {
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun AccountObservationStatus(
+    isLoading: Boolean,
+    observationError: AddTransactionObservationError?,
+    accountCount: Int,
+    onRetry: () -> Unit
+) {
+    if (isLoading) {
+        Text("Loading accounts…", color = SecondaryText, style = MaterialTheme.typography.bodySmall)
+    }
+    if (observationError != null) {
+        ObservationMessage("Accounts could not be loaded.", onRetry)
+    } else if (!isLoading && accountCount == 0) {
+        Text("No active accounts available.", color = SecondaryText, fontSize = 12.sp)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AccountSelectionSheet(
+    title: String,
+    accounts: List<AccountUiModel>,
+    disabledAccountId: String?,
+    isLoading: Boolean,
+    observationError: AddTransactionObservationError?,
+    onRetry: () -> Unit,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(title, color = PrimaryText, style = MaterialTheme.typography.titleLarge)
+            if (observationError != null) ObservationMessage("Accounts could not be loaded.", onRetry)
+            when {
+                isLoading && accounts.isEmpty() -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Loading accounts…")
+                    }
+                }
+                accounts.isEmpty() -> Text("No active accounts. Add an account before recording a transaction.")
+                else -> LazyColumn {
+                    items(accounts, key = AccountUiModel::id) { account ->
+                        val isDisabled = account.id == disabledAccountId
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("account_option_${account.id}")
+                                .alpha(if (isDisabled) 0.45f else 1f)
+                                .clickable(enabled = !isDisabled) { onSelect(account.id) }
+                                .padding(vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(account.name, color = PrimaryText, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = if (isDisabled) {
+                                    "${account.type.name} · ${account.currencyCode} · Already selected"
+                                } else {
+                                    "${account.type.name} · ${account.currencyCode}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SecondaryText
+                            )
+                        }
+                        HorizontalDivider(color = BorderColor)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ObservationMessage(message: String, onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = onRetry) { Text("Retry") }
+    }
+}
+
+@Composable
+private fun ErrorMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+            if (onDismiss != null) TextButton(onClick = onDismiss) { Text("Dismiss") }
+        }
+    }
+}
+
+private fun TransactionFormValidationError?.fieldError(field: TransactionFormField): String? = when (this) {
+    is TransactionFormValidationError.MissingRequiredField -> if (this.field == field) messageForUi() else null
+    is TransactionFormValidationError.InvalidDecimal -> if (this.field == field) messageForUi() else null
+    is TransactionFormValidationError.NonPositiveAmount -> if (this.field == field) messageForUi() else null
+    is TransactionFormValidationError.AmountRoundsToZero -> if (this.field == field) messageForUi() else null
+    is TransactionFormValidationError.AmountOverflow -> if (this.field == field) messageForUi() else null
+    is TransactionFormValidationError.InvalidRate -> if (this.field == field) messageForUi() else null
+    is TransactionFormValidationError.IrrelevantField -> if (this.field == field) messageForUi() else null
+    TransactionFormValidationError.SameAccountTransfer, null -> null
+}
+
+private fun TransactionFormValidationError.messageForUi(): String = when (this) {
+    is TransactionFormValidationError.MissingRequiredField -> when (field) {
+        TransactionFormField.TYPE -> "Choose Expense, Income, or Transfer."
+        TransactionFormField.AMOUNT -> "Enter an amount."
+        TransactionFormField.RECEIVED_AMOUNT -> "Enter the received amount."
+        TransactionFormField.REPORTING_RATE -> "Enter the reporting rate."
+        TransactionFormField.TRANSFER_RATE -> "Enter the transfer rate."
+        TransactionFormField.SOURCE_ACCOUNT -> "Choose a source account."
+        TransactionFormField.DESTINATION_ACCOUNT -> "Choose a destination account."
+        TransactionFormField.CATEGORY -> "Choose a category."
+    }
+    is TransactionFormValidationError.InvalidDecimal -> "Enter a valid number."
+    is TransactionFormValidationError.NonPositiveAmount -> "Amount must be greater than zero."
+    is TransactionFormValidationError.AmountRoundsToZero -> "Amount is too small for this currency."
+    is TransactionFormValidationError.AmountOverflow -> "Amount is too large."
+    is TransactionFormValidationError.InvalidRate -> "Enter a valid positive rate with up to 8 decimal places."
+    is TransactionFormValidationError.IrrelevantField -> "Clear this field for the selected transaction type."
+    TransactionFormValidationError.SameAccountTransfer -> "Choose two different accounts."
+}
+
+private fun AddTransactionSubmissionError.messageForUi(): String = when (this) {
+    AddTransactionSubmissionError.DuplicateTransaction -> "This transaction was already saved."
+    AddTransactionSubmissionError.AccountNotFound -> "The selected account is no longer available."
+    AddTransactionSubmissionError.AccountArchived -> "The selected account is archived. Choose another account."
+    AddTransactionSubmissionError.AccountCurrencyMismatch -> "The account currency changed. Review the amount."
+    AddTransactionSubmissionError.CategoryNotFound -> "The selected category is no longer available."
+    AddTransactionSubmissionError.CategoryArchived -> "The selected category is archived. Choose another category."
+    AddTransactionSubmissionError.CategoryTypeMismatch -> "Choose a category for this transaction type."
+    AddTransactionSubmissionError.Unexpected -> "Could not save the transaction. Try again."
+}
