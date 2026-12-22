@@ -1,0 +1,188 @@
+<resources>
+    <string name="app_name">متتبع المصروفات</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_transactions">المعاملات</string>
+    <string name="nav_accounts">الحسابات</string>
+    <string name="cd_add_transaction">إضافة معاملة</string>
+
+    <string name="home_title">الرئيسية</string>
+    <string name="home_subtitle">الحسابات والنشاط الأخير</string>
+    <string name="home_quick_add_transaction">إضافة معاملة</string>
+    <string name="home_quick_view_accounts">الحسابات</string>
+
+    <string name="home_accounts_section_title">الحسابات النشطة</string>
+    <string name="home_accounts_see_all">عرض الكل</string>
+    <plurals name="home_active_accounts_count">
+        <item quantity="zero">لا حسابات نشطة</item>
+        <item quantity="one">حساب نشط واحد</item>
+        <item quantity="two">حسابان نشطان</item>
+        <item quantity="few">%1$d حسابات نشطة</item>
+        <item quantity="many">%1$d حسابًا نشطًا</item>
+        <item quantity="other">%1$d حساب نشط</item>
+    </plurals>
+    <string name="home_accounts_empty_title">لا توجد حسابات نشطة بعد</string>
+    <string name="home_accounts_empty_message">أضف حسابًا لبدء تسجيل المعاملات.</string>
+    <string name="home_accounts_empty_action">فتح الحسابات</string>
+
+    <string name="home_recent_transactions_title">المعاملات الأخيرة</string>
+    <string name="home_transactions_see_all">عرض الكل</string>
+    <string name="home_transactions_empty_title">لا توجد معاملات بعد</string>
+    <string name="home_transactions_empty_message">ستظهر هنا المعاملات المسجلة من دخل ومصروفات وتحويلات.</string>
+    <string name="home_transactions_empty_action">إضافة معاملة</string>
+
+    <string name="home_transaction_type_income">دخل</string>
+    <string name="home_transaction_type_expense">مصروف</string>
+    <string name="home_transaction_type_transfer">تحويل</string>
+    <string name="home_transaction_transfer_fee">رسوم التحويل</string>
+    <string name="home_transaction_unknown_account">حساب غير معروف</string>
+    <string name="home_transaction_archived_category">فئة غير متاحة</string>
+
+    <string name="home_loading_cd">جارٍ تحميل الصفحة الرئيسية</string>
+    <string name="home_error_title">تعذر تحميل بيانات الصفحة الرئيسية</string>
+    <string name="home_error_accounts">تعذر تحميل الحسابات.</string>
+    <string name="home_error_transactions">تعذر تحميل المعاملات الأخيرة.</string>
+    <string name="home_error_categories">بعض أسماء الفئات غير متاحة حاليًا.</string>
+    <string name="home_balances_section_title">الإجمالي حسب العملة</string>
+    <string name="home_balances_includes_archived">يشمل الحسابات المؤرشفة</string>
+    <string name="home_error_balances">تعذر تحميل أرصدة الحسابات.</string>
+    <string name="home_action_retry">إعادة المحاولة</string>
+    <string name="home_action_dismiss">تجاهل</string>
+
+    <string name="transactions_title">المعاملات</string>
+    <plurals name="transactions_summary_count">
+        <item quantity="zero">لا توجد معاملات</item>
+        <item quantity="one">معاملة واحدة</item>
+        <item quantity="two">معاملتان</item>
+        <item quantity="few">%1$d معاملات</item>
+        <item quantity="many">%1$d معاملة</item>
+        <item quantity="other">%1$d معاملة</item>
+    </plurals>
+    <string name="transactions_filter_all">الكل</string>
+    <string name="transactions_filter_income">الدخل</string>
+    <string name="transactions_filter_expenses">المصروفات</string>
+    <string name="transactions_filter_transfers">التحويلات</string>
+    <string name="transactions_filter_all_accounts">جميع الحسابات</string>
+    <string name="transactions_filter_account_label">الحساب: %1$s</string>
+    <string name="transactions_filter_show_voided">إظهار المعاملات الملغاة</string>
+    <string name="transactions_filter_reset">إعادة ضبط الفلاتر</string>
+    <string name="transactions_account_archived_suffix">%1$s (مؤرشف)</string>
+    <string name="transactions_category_archived_suffix">%1$s (مؤرشف)</string>
+    <string name="transactions_unknown_account">حساب غير معروف</string>
+    <string name="transactions_unavailable_category">فئة غير متاحة</string>
+    <string name="transactions_type_income">دخل</string>
+    <string name="transactions_type_expense">مصروف</string>
+    <string name="transactions_type_transfer">تحويل</string>
+    <string name="transactions_type_transfer_fee">رسوم التحويل</string>
+    <string name="transactions_transfer_route">%1$s ← %2$s</string>
+    <string name="transactions_transfer_secondary_amount">← %1$s</string>
+    <string name="transactions_badge_voided">ملغاة</string>
+    <string name="transactions_badge_excluded_parent">مستبعدة (تم إلغاء التحويل)</string>
+    <string name="transactions_badge_fee">رسوم</string>
+    <string name="transactions_date_today">اليوم</string>
+    <string name="transactions_date_yesterday">أمس</string>
+
+    <string name="transactions_loading_cd">جارٍ تحميل المعاملات</string>
+    <string name="transactions_empty_title">لا توجد معاملات بعد</string>
+    <string name="transactions_empty_message">ستظهر هنا المعاملات المسجلة من دخل ومصروفات وتحويلات.</string>
+    <string name="transactions_filtered_empty_title">لا توجد معاملات مطابقة</string>
+    <string name="transactions_filtered_empty_message">جرّب تغيير الفلاتر الحالية أو إعادة ضبطها.</string>
+    <string name="transactions_error_title">تعذر تحميل المعاملات.</string>
+    <string name="transactions_error_accounts">أسماء الحسابات غير متاحة حاليًا.</string>
+    <string name="transactions_error_categories">أسماء الفئات غير متاحة حاليًا.</string>
+    <string name="transactions_action_retry">إعادة المحاولة</string>
+    <string name="transactions_action_dismiss">تجاهل</string>
+    <string name="transactions_row_cd">%1$s، %2$s</string>
+
+    <string name="transaction_detail_title">تفاصيل المعاملة</string>
+    <string name="transaction_detail_status_label">الحالة</string>
+    <string name="transaction_detail_status_active">نشطة</string>
+    <string name="transaction_detail_status_voided">ملغاة</string>
+    <string name="transaction_detail_status_excluded_parent">مستبعدة (تم إلغاء التحويل الأصلي)</string>
+    <string name="transaction_detail_type_label">النوع</string>
+    <string name="transaction_detail_amount_label">المبلغ</string>
+    <string name="transaction_detail_sent_label">المرسل</string>
+    <string name="transaction_detail_received_label">المستلم</string>
+    <string name="transaction_detail_account_label">الحساب</string>
+    <string name="transaction_detail_from_account_label">من حساب</string>
+    <string name="transaction_detail_to_account_label">إلى حساب</string>
+    <string name="transaction_detail_category_label">الفئة</string>
+    <string name="transaction_detail_transfer_rate_label">سعر الصرف المطبق</string>
+    <string name="transaction_detail_transfer_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="transaction_detail_reporting_rate_label">سعر صرف التقرير</string>
+    <string name="transaction_detail_reporting_rate_value">1 %1$s = %2$s EGP</string>
+    <string name="transaction_detail_linked_fee_label">الرسوم المرتبطة</string>
+    <string name="transaction_detail_linked_fee_active">%1$s (نشطة)</string>
+    <string name="transaction_detail_linked_fee_voided">%1$s (ملغاة)</string>
+    <string name="transaction_detail_linked_fee_excluded">%1$s (مستبعدة مع التحويل الملغى)</string>
+    <string name="transaction_detail_parent_transfer_label">معرّف التحويل الأصلي</string>
+    <string name="transaction_detail_occurred_at_label">تاريخ المعاملة</string>
+    <string name="transaction_detail_created_at_label">تاريخ التسجيل</string>
+    <string name="transaction_detail_voided_at_label">تاريخ الإلغاء</string>
+    <string name="transaction_detail_note_label">ملاحظة</string>
+    <string name="transaction_detail_excluded_fee_explanation">تم استبعاد رسوم هذا التحويل بالفعل من الأرصدة والملخصات المالية لإلغاء التحويل الأصلي، ولا يمكن إلغاؤها بشكل مستقل هنا.</string>
+    <string name="transaction_detail_action_void">إلغاء المعاملة</string>
+    <string name="transaction_detail_action_close">إغلاق</string>
+
+    <string name="transaction_void_confirm_title">هل تريد إلغاء هذه المعاملة؟</string>
+    <string name="transaction_void_confirm_message">سيؤدي الإلغاء إلى استبعاد هذه المعاملة نهائيًا من أرصدة الحسابات والملخصات المالية، ولا يمكن التراجع عن هذا الإجراء.</string>
+    <string name="transaction_void_confirm_linked_fee_active">يتضمن هذا التحويل رسوم تحويل مرتبطة (%1$s) سيتم استبعادها أيضًا من أرصدة الحسابات والملخصات.</string>
+    <string name="transaction_void_confirm_linked_fee_voided">رسوم التحويل المرتبطة به (%1$s) ملغاة بالفعل.</string>
+    <string name="transaction_void_confirm_linked_fee_excluded">رسوم التحويل المرتبطة به (%1$s) مستبعدة بالفعل مع هذا التحويل.</string>
+    <string name="transaction_void_action_confirm">تأكيد الإلغاء</string>
+    <string name="transaction_void_action_voiding">جارٍ الإلغاء…</string>
+    <string name="transaction_void_action_cancel">إلغاء</string>
+    <string name="transaction_void_progress_cd">جارٍ إلغاء المعاملة</string>
+    <string name="transaction_void_error_not_found">هذه المعاملة لم تعد متاحة.</string>
+    <string name="transaction_void_error_already_voided">تم إلغاء هذه المعاملة بالفعل.</string>
+    <string name="transaction_void_error_invalid_timestamp">طابع وقت الإلغاء غير صالح لهذه المعاملة.</string>
+    <string name="transaction_void_error_unexpected">تعذر إلغاء المعاملة.</string>
+
+    <string name="accounts_balance_label">الرصيد: %1$s</string>
+    <string name="accounts_opening_balance_label">الرصيد الافتتاحي: %1$s</string>
+    <string name="accounts_action_set_opening_balance">تعيين الرصيد الافتتاحي</string>
+    <string name="accounts_action_set_opening_balance_cd">تعيين الرصيد الافتتاحي لحساب %1$s</string>
+    <string name="accounts_action_retry">إعادة المحاولة</string>
+    <string name="accounts_action_dismiss">تجاهل</string>
+    <string name="accounts_error_balances">تعذر تحميل أرصدة الحسابات.</string>
+    <string name="accounts_error_opening_balances">تعذر تحميل الأرصدة الافتتاحية.</string>
+
+    <string name="opening_balance_dialog_title">تعيين الرصيد الافتتاحي</string>
+    <string name="opening_balance_dialog_subtitle">رصيد بداية غير قابل للتعديل لحساب %1$s. العملة محددة بـ %2$s.</string>
+    <string name="opening_balance_amount_label">الرصيد الافتتاحي</string>
+    <string name="opening_balance_amount_helper">أدخل مبلغًا موجبًا أو سالبًا أو صفرًا.</string>
+    <string name="opening_balance_action_save">حفظ</string>
+    <string name="opening_balance_action_saving">جارٍ الحفظ…</string>
+    <string name="opening_balance_action_cancel">إلغاء</string>
+    <string name="opening_balance_action_save_cd">حفظ الرصيد الافتتاحي لحساب %1$s</string>
+    <string name="opening_balance_saving_cd">جارٍ حفظ الرصيد الافتتاحي</string>
+
+    <string name="opening_balance_error_blank">أدخل مبلغ الرصيد الافتتاحي.</string>
+    <string name="opening_balance_error_invalid_decimal">أدخل رقمًا صالحًا (على سبيل المثال: 1000.00 أو 0 أو -250.50).</string>
+    <string name="opening_balance_error_rounds_to_zero">المبالغ غير الصفرية التي يتم تقريبها إلى 0.00 غير مسموح بها. أدخل 0 لرصيد افتتاحي صفري.</string>
+    <string name="opening_balance_error_overflow">المبلغ كبير جدًا بالنسبة لهذه العملة.</string>
+    <string name="opening_balance_error_duplicate">هذا الرصيد الافتتاحي موجود بالفعل.</string>
+    <string name="opening_balance_error_duplicate_for_account">هذا الحساب لديه رصيد افتتاحي بالفعل.</string>
+    <string name="opening_balance_error_account_not_found">هذا الحساب لم يعد متاحًا.</string>
+    <string name="opening_balance_error_account_archived">لا يمكن تعيين أرصدة افتتاحية للحسابات المؤرشفة.</string>
+    <string name="opening_balance_error_currency_mismatch">عدم تطابق في العملة.</string>
+    <string name="opening_balance_error_unexpected">تعذر حفظ الرصيد الافتتاحي.</string>
+    <string name="account_ledger_title">دفتر الحساب</string>
+    <string name="account_ledger_action_back">رجوع</string>
+    <string name="account_ledger_current_balance_label">الرصيد الحالي</string>
+    <string name="account_ledger_balance_unavailable">جارٍ الحساب…</string>
+    <string name="account_ledger_balance_unverified_hint">الرصيد غير مؤكد أثناء انتظار الملاحظة أو تعذرها.</string>
+    <string name="account_ledger_opening_summary_label">الرصيد الافتتاحي: %1$s</string>
+    <string name="account_ledger_opening_balance_title">الرصيد الافتتاحي</string>
+    <string name="account_ledger_badge_opening_balance">رصيد افتتاحي</string>
+    <string name="account_ledger_opening_balance_row_cd">الرصيد الافتتاحي %1$s لحساب %2$s</string>
+    <string name="account_ledger_empty_title">لا توجد قيود في دفتر الحساب بعد</string>
+    <string name="account_ledger_empty_message">ستظهر هنا المعاملات والأرصدة الافتتاحية لهذا الحساب.</string>
+    <string name="account_ledger_filtered_empty_title">لا توجد قيود مطابقة</string>
+    <string name="account_ledger_filtered_empty_message">جرّب تغيير الفلاتر الحالية أو إعادة ضبطها.</string>
+    <string name="account_ledger_missing_title">الحساب غير موجود</string>
+    <string name="account_ledger_loading_cd">جارٍ تحميل دفتر الحساب</string>
+    <string name="account_ledger_error_transactions">تعذر تحميل معاملات دفتر الحساب.</string>
+    <string name="account_ledger_error_accounts">تفاصيل الحساب غير متاحة حاليًا.</string>
+    <string name="account_ledger_error_opening_balances">الأرصدة الافتتاحية غير متاحة حاليًا.</string>
+    <string name="account_ledger_error_categories">أسماء الفئات غير متاحة حاليًا.</string>
+</resources>
