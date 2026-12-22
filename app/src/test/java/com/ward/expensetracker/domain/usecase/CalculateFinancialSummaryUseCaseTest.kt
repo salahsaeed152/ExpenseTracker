@@ -236,6 +236,102 @@ class CalculateFinancialSummaryUseCaseTest {
         }
     }
 
+    @Test
+    fun rejectsDuplicateTransferFeesForSameTransferAcrossFullLedger() {
+        val parentBeforePeriod = transfer(
+            id = "tr-1",
+            sourceId = "egp",
+            destId = "bank",
+            sent = Money(5_000L, Currency.EGP),
+            received = Money(5_000L, Currency.EGP),
+            occurredAt = BEFORE_START
+        )
+        val feeInPeriod = expense("fee-1", "egp", 200L, Currency.EGP, occurredAt = IN_PERIOD, transferFeeForId = "tr-1")
+        val feeAfterPeriod = expense("fee-2", "egp", 300L, Currency.EGP, occurredAt = END, transferFeeForId = "tr-1")
+
+        assertThrows(InconsistentTransferFeeException::class.java) {
+            useCase(listOf(parentBeforePeriod, feeInPeriod, feeAfterPeriod), START, END)
+        }
+    }
+
+    @Test
+    fun throwsArithmeticExceptionFromMoneyFromMajorUnitsOnSingleTransactionEgpOverflow() {
+        val singleHugeUsdIncome = income("huge-single", "usd", Long.MAX_VALUE, Currency.USD, rate = "50")
+
+        val exception = assertThrows(ArithmeticException::class.java) {
+            useCase(listOf(singleHugeUsdIncome), START, END)
+        }
+
+        // Single transaction passes native Math.addExact(0L, Long.MAX_VALUE); failure must come from Money.fromMajorUnits / longValueExact.
+        assertTrue(
+            "Expected overflow in BigDecimal.longValueExact, got: ${exception.stackTrace.take(5).joinToString()}",
+            exception.stackTrace.any { it.className == "java.math.BigDecimal" && it.methodName == "longValueExact" }
+        )
+        assertTrue(
+            "Expected overflow via Money.fromMajorUnits, got: ${exception.stackTrace.take(5).joinToString()}",
+            exception.stackTrace.any { it.methodName == "fromMajorUnits" }
+        )
+    }
+
+    @Test
+    fun includesValidTransferFeeOnCrossCurrencyTransferWhileExcludingTransfer() {
+        val fxTransfer = transfer(
+            id = "tr-fx",
+            sourceId = "usd",
+            destId = "egp",
+            sent = Money(10_000L, Currency.USD),
+            received = Money(500_000L, Currency.EGP),
+            rate = TransferRateSnapshot(Currency.USD, Currency.EGP, BigDecimal("50"), IN_PERIOD)
+        )
+        val fee = expense("fee-fx", "usd", 500L, Currency.USD, rate = "50", transferFeeForId = "tr-fx")
+
+        val summary = useCase(listOf(fxTransfer, fee), START, END)
+
+        assertEquals(Money(0L, Currency.EGP), summary.totalIncomeEgp)
+        assertEquals(Money(25_000L, Currency.EGP), summary.totalExpenseEgp)
+        assertEquals(Money(-25_000L, Currency.EGP), summary.netEgp)
+        assertEquals(1, summary.transactionCount)
+        assertEquals(
+            PeriodCurrencyTotals(
+                currency = Currency.USD,
+                totalIncome = Money(0L, Currency.USD),
+                totalExpense = Money(500L, Currency.USD),
+                net = Money(-500L, Currency.USD),
+                transactionCount = 1
+            ),
+            summary.currencyBreakdown[Currency.USD]
+        )
+    }
+
+    @Test
+    fun excludesVoidedTransferFeeWhenParentTransferIsActive() {
+        val activeTransfer = transfer(
+            id = "tr-active",
+            sourceId = "egp",
+            destId = "bank",
+            sent = Money(10_000L, Currency.EGP),
+            received = Money(10_000L, Currency.EGP),
+            occurredAt = IN_PERIOD
+        )
+        val voidedFee = expense(
+            id = "fee-void",
+            accountId = "egp",
+            minorUnits = 400L,
+            currency = Currency.EGP,
+            occurredAt = IN_PERIOD,
+            voidedAt = AFTER_END,
+            transferFeeForId = "tr-active"
+        )
+
+        val summary = useCase(listOf(activeTransfer, voidedFee), START, END)
+
+        assertEquals(Money(0L, Currency.EGP), summary.totalIncomeEgp)
+        assertEquals(Money(0L, Currency.EGP), summary.totalExpenseEgp)
+        assertEquals(Money(0L, Currency.EGP), summary.netEgp)
+        assertEquals(0, summary.transactionCount)
+        assertTrue(summary.currencyBreakdown.isEmpty())
+    }
+
     private fun income(
         id: String,
         accountId: String,

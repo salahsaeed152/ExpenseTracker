@@ -364,6 +364,239 @@ class CalculateAccountBalancesUseCaseTest {
         }
     }
 
+    @Test
+    fun rejectsDuplicateTransferFeesForSameTransferAcrossFullLedger() {
+        val egp = account("egp", Currency.EGP)
+        val bank = account("bank", Currency.EGP)
+        val parent = transfer(
+            id = "tr-1",
+            sourceId = "egp",
+            destId = "bank",
+            sent = Money(10_000L, Currency.EGP),
+            received = Money(10_000L, Currency.EGP),
+            occurredAt = T1
+        )
+        val fee1 = expense("fee-1", "egp", 200L, Currency.EGP, occurredAt = T1, transferFeeForId = "tr-1")
+        val fee2 = expense("fee-2", "egp", 300L, Currency.EGP, occurredAt = T1, transferFeeForId = "tr-1")
+
+        assertThrows(InconsistentTransferFeeException::class.java) {
+            useCase(accounts = listOf(egp, bank), transactions = listOf(parent, fee1, fee2))
+        }
+
+        // Also rejected when parent is voided and duplicate fees sit outside the cutoff.
+        val voidedParent = parent.copy(id = "tr-void", occurredAt = T3, voidedAt = T4)
+        val voidedFee1 = expense("vf-1", "egp", 200L, Currency.EGP, occurredAt = T3, voidedAt = T4, transferFeeForId = "tr-void")
+        val voidedFee2 = expense("vf-2", "egp", 300L, Currency.EGP, occurredAt = T3, transferFeeForId = "tr-void")
+
+        assertThrows(InconsistentTransferFeeException::class.java) {
+            useCase(
+                accounts = listOf(egp, bank),
+                transactions = listOf(voidedParent, voidedFee1, voidedFee2),
+                asOfExclusive = T2
+            )
+        }
+    }
+
+    @Test
+    fun validatesAccountReferencesAndCurrenciesEvenForVoidedAndPostCutoffTransactions() {
+        val egp = account("egp", Currency.EGP)
+
+        // Voided transaction referencing an unknown account
+        assertThrows(UnknownAccountReferenceException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(income("inc-void-missing", "missing", 100L, Currency.EGP, occurredAt = T1, voidedAt = T2)),
+                asOfExclusive = T3
+            )
+        }
+
+        // Post-cutoff transaction referencing an unknown account
+        assertThrows(UnknownAccountReferenceException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(income("inc-future-missing", "missing", 100L, Currency.EGP, occurredAt = T2)),
+                asOfExclusive = T2
+            )
+        }
+
+        // Voided transaction with account currency mismatch
+        assertThrows(CurrencyMismatchException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(expense("exp-void-mismatch", "egp", 100L, Currency.USD, occurredAt = T1, voidedAt = T2)),
+                asOfExclusive = T3
+            )
+        }
+
+        // Post-cutoff transaction with account currency mismatch
+        assertThrows(CurrencyMismatchException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(expense("exp-future-mismatch", "egp", 100L, Currency.USD, occurredAt = T2)),
+                asOfExclusive = T2
+            )
+        }
+    }
+
+    @Test
+    fun throwsArithmeticExceptionOnDebitOverflowFromNegativeOpeningBalance() {
+        val egp = account("egp", Currency.EGP)
+        val minOpeningBalance = OpeningBalance("ob-min", "egp", Money(Long.MIN_VALUE, Currency.EGP), T1, T1)
+        val debit = expense("exp-overflow", "egp", 1L, Currency.EGP, occurredAt = T2)
+
+        assertThrows(ArithmeticException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(debit),
+                openingBalances = listOf(minOpeningBalance)
+            )
+        }
+    }
+
+    @Test
+    fun appliesValidTransferFeeOnCrossCurrencyTransfer() {
+        val usd = account("usd", Currency.USD)
+        val egp = account("egp", Currency.EGP)
+
+        val fxTransfer = transfer(
+            id = "tr-fx",
+            sourceId = "usd",
+            destId = "egp",
+            sent = Money(10_000L, Currency.USD),
+            received = Money(500_000L, Currency.EGP),
+            rate = TransferRateSnapshot(Currency.USD, Currency.EGP, BigDecimal("50"), T1)
+        )
+        val fxFee = expense("fee-fx", "usd", 500L, Currency.USD, transferFeeForId = "tr-fx")
+
+        val result = useCase(
+            accounts = listOf(usd, egp),
+            transactions = listOf(income("seed", "usd", 20_000L, Currency.USD), fxTransfer, fxFee)
+        )
+
+        assertEquals(Money(9_500L, Currency.USD), result.balancesByAccountId["usd"])
+        assertEquals(Money(500_000L, Currency.EGP), result.balancesByAccountId["egp"])
+    }
+
+    @Test
+    fun excludesVoidedTransferFeeWhileKeepingActiveParentTransfer() {
+        val source = account("source", Currency.EGP)
+        val dest = account("dest", Currency.EGP)
+
+        val activeTransfer = transfer(
+            id = "tr-active",
+            sourceId = "source",
+            destId = "dest",
+            sent = Money(4_000L, Currency.EGP),
+            received = Money(4_000L, Currency.EGP),
+            occurredAt = T1
+        )
+        val voidedFee = expense(
+            id = "fee-void",
+            accountId = "source",
+            minorUnits = 250L,
+            currency = Currency.EGP,
+            occurredAt = T1,
+            voidedAt = T2,
+            transferFeeForId = "tr-active"
+        )
+
+        val result = useCase(
+            accounts = listOf(source, dest),
+            transactions = listOf(income("seed", "source", 10_000L, Currency.EGP), activeTransfer, voidedFee)
+        )
+
+        assertEquals(Money(6_000L, Currency.EGP), result.balancesByAccountId["source"])
+        assertEquals(Money(4_000L, Currency.EGP), result.balancesByAccountId["dest"])
+    }
+
+    @Test
+    fun emptyAccountsListWithEmptyLedgerReturnsEmptyMaps() {
+        val result = useCase(accounts = emptyList(), transactions = emptyList())
+
+        assertEquals(emptyMap<String, Money>(), result.balancesByAccountId)
+        assertEquals(emptyMap<Currency, Money>(), result.totalsByCurrency)
+    }
+
+    @Test
+    fun excludesOpeningBalanceEffectiveAfterAsOfExclusiveCutoff() {
+        val cash = account("cash", Currency.EGP)
+        val futureOb = OpeningBalance("ob-future", "cash", Money(15_000L, Currency.EGP), T3, T1)
+
+        val beforeOb = useCase(
+            accounts = listOf(cash),
+            transactions = emptyList(),
+            openingBalances = listOf(futureOb),
+            asOfExclusive = T2
+        )
+        val withoutCutoff = useCase(
+            accounts = listOf(cash),
+            transactions = emptyList(),
+            openingBalances = listOf(futureOb),
+            asOfExclusive = null
+        )
+
+        assertEquals(Money(0L, Currency.EGP), beforeOb.balancesByAccountId["cash"])
+        assertEquals(Money(15_000L, Currency.EGP), withoutCutoff.balancesByAccountId["cash"])
+    }
+
+    @Test
+    fun rejectsUnknownAccountsAndCurrencyMismatchesForExpensesAndTransfers() {
+        val egp = account("egp", Currency.EGP)
+        val usd = account("usd", Currency.USD)
+        val otherEgp = account("other-egp", Currency.EGP)
+
+        // Unknown account in ExpenseTransaction
+        assertThrows(UnknownAccountReferenceException::class.java) {
+            useCase(accounts = listOf(egp), transactions = listOf(expense("e-missing", "missing", 100L, Currency.EGP)))
+        }
+
+        // Unknown source account in TransferTransaction
+        assertThrows(UnknownAccountReferenceException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(transfer("tr-missing-src", "missing", "egp", Money(100L, Currency.EGP), Money(100L, Currency.EGP)))
+            )
+        }
+
+        // Unknown destination account in TransferTransaction
+        assertThrows(UnknownAccountReferenceException::class.java) {
+            useCase(
+                accounts = listOf(egp),
+                transactions = listOf(transfer("tr-missing-dst", "egp", "missing", Money(100L, Currency.EGP), Money(100L, Currency.EGP)))
+            )
+        }
+
+        // Currency mismatch in ExpenseTransaction
+        assertThrows(CurrencyMismatchException::class.java) {
+            useCase(accounts = listOf(egp), transactions = listOf(expense("e-mismatch", "egp", 100L, Currency.USD)))
+        }
+
+        // Currency mismatch in TransferTransaction sent amount
+        assertThrows(CurrencyMismatchException::class.java) {
+            useCase(
+                accounts = listOf(egp, otherEgp),
+                transactions = listOf(transfer("tr-sent-mismatch", "egp", "other-egp", Money(100L, Currency.USD), Money(100L, Currency.USD)))
+            )
+        }
+
+        // Currency mismatch in TransferTransaction received amount
+        assertThrows(CurrencyMismatchException::class.java) {
+            useCase(
+                accounts = listOf(egp, usd),
+                transactions = listOf(
+                    transfer(
+                        "tr-recv-mismatch",
+                        "egp",
+                        "usd",
+                        Money(500L, Currency.EGP),
+                        Money(10L, Currency.SAR),
+                        rate = TransferRateSnapshot(Currency.EGP, Currency.SAR, BigDecimal("0.02"), T1)
+                    )
+                )
+            )
+        }
+    }
+
     private fun account(id: String, currency: Currency, archivedAt: Instant? = null) = Account(
         id = id,
         name = id,

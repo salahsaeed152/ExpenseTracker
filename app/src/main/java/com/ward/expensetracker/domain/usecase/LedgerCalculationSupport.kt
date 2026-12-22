@@ -28,6 +28,7 @@ internal object LedgerCalculationSupport {
             }
         }
 
+        val seenFeeParentIds = HashSet<String>()
         for (transaction in transactions) {
             if (transaction is ExpenseTransaction) {
                 val parentTransferId = transaction.transferFeeForId ?: continue
@@ -49,6 +50,11 @@ internal object LedgerCalculationSupport {
                     throw InconsistentTransferFeeException(
                         "Transfer fee '${transaction.id}' currency '${transaction.amount.currency.code}' " +
                             "does not match parent transfer '$parentTransferId' sent currency '${parentTransfer.sentAmount.currency.code}'"
+                    )
+                }
+                if (!seenFeeParentIds.add(parentTransferId)) {
+                    throw InconsistentTransferFeeException(
+                        "Multiple transfer fees reference transfer '$parentTransferId' (duplicate fee '${transaction.id}')"
                     )
                 }
             }

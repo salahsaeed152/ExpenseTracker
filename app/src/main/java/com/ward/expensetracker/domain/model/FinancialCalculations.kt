@@ -11,7 +11,8 @@ data class AccountBalancesSnapshot(
 
 /**
  * Native-currency totals for Income and Expense transactions within a reporting period.
- * Transfers are excluded; active linked transfer fees are included in expenses.
+ * Transfers are excluded from both totals and `transactionCount`; active linked transfer fees
+ * are included in expenses and counted as separate ledger entries in `transactionCount`.
  */
 data class PeriodCurrencyTotals(
     val currency: Currency,
@@ -24,6 +25,8 @@ data class PeriodCurrencyTotals(
 /**
  * Period financial summary with exact intermediate BigDecimal conversion to EGP
  * rounded once at the final total using HALF_UP.
+ * `transactionCount` includes active linked transfer fees as separate ledger entries;
+ * transfers themselves are excluded from the income/expense summary count.
  */
 data class FinancialSummary(
     val totalIncomeEgp: Money,

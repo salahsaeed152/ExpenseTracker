@@ -68,6 +68,25 @@ class CalculateAccountBalancesUseCase @Inject constructor() {
         val voidedTransferIds = LedgerCalculationSupport.validateLedgerAndFindVoidedTransferIds(transactions)
 
         for (transaction in transactions) {
+            when (transaction) {
+                is IncomeTransaction -> {
+                    val destination = requireAccount(accountsById, transaction.destinationAccountId, transaction.id)
+                    ensureCurrencyMatches(destination, transaction.amount.currency, "Transaction '${transaction.id}'")
+                }
+
+                is ExpenseTransaction -> {
+                    val source = requireAccount(accountsById, transaction.sourceAccountId, transaction.id)
+                    ensureCurrencyMatches(source, transaction.amount.currency, "Transaction '${transaction.id}'")
+                }
+
+                is TransferTransaction -> {
+                    val source = requireAccount(accountsById, transaction.sourceAccountId, transaction.id)
+                    val destination = requireAccount(accountsById, transaction.destinationAccountId, transaction.id)
+                    ensureCurrencyMatches(source, transaction.sentAmount.currency, "Transfer '${transaction.id}' sent amount")
+                    ensureCurrencyMatches(destination, transaction.receivedAmount.currency, "Transfer '${transaction.id}' received amount")
+                }
+            }
+
             if (LedgerCalculationSupport.isExcludedFromCalculations(transaction, voidedTransferIds)) {
                 continue
             }
@@ -77,25 +96,17 @@ class CalculateAccountBalancesUseCase @Inject constructor() {
 
             when (transaction) {
                 is IncomeTransaction -> {
-                    val destination = requireAccount(accountsById, transaction.destinationAccountId, transaction.id)
-                    ensureCurrencyMatches(destination, transaction.amount.currency, "Transaction '${transaction.id}'")
-                    addToAccount(minorUnitsByAccountId, destination.id, transaction.amount.minorUnits)
+                    addToAccount(minorUnitsByAccountId, transaction.destinationAccountId, transaction.amount.minorUnits)
                 }
 
                 is ExpenseTransaction -> {
-                    val source = requireAccount(accountsById, transaction.sourceAccountId, transaction.id)
-                    ensureCurrencyMatches(source, transaction.amount.currency, "Transaction '${transaction.id}'")
-                    subtractFromAccount(minorUnitsByAccountId, source.id, transaction.amount.minorUnits)
+                    subtractFromAccount(minorUnitsByAccountId, transaction.sourceAccountId, transaction.amount.minorUnits)
                 }
 
                 is TransferTransaction -> {
-                    val source = requireAccount(accountsById, transaction.sourceAccountId, transaction.id)
-                    val destination = requireAccount(accountsById, transaction.destinationAccountId, transaction.id)
-                    ensureCurrencyMatches(source, transaction.sentAmount.currency, "Transfer '${transaction.id}' sent amount")
-                    ensureCurrencyMatches(destination, transaction.receivedAmount.currency, "Transfer '${transaction.id}' received amount")
                     // Always debit exact sentAmount and credit exact receivedAmount; never recalculate from appliedRate.
-                    subtractFromAccount(minorUnitsByAccountId, source.id, transaction.sentAmount.minorUnits)
-                    addToAccount(minorUnitsByAccountId, destination.id, transaction.receivedAmount.minorUnits)
+                    subtractFromAccount(minorUnitsByAccountId, transaction.sourceAccountId, transaction.sentAmount.minorUnits)
+                    addToAccount(minorUnitsByAccountId, transaction.destinationAccountId, transaction.receivedAmount.minorUnits)
                 }
             }
         }
