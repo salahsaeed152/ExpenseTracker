@@ -20,6 +20,9 @@ class RoomCategoryRepository @Inject constructor(
 ) : CategoryRepository {
     private val categoryDao = database.categoryDao()
 
+    override fun observeAll(): Flow<List<Category>> =
+        categoryDao.observeAll().map { categories -> categories.map { it.toDomain() } }
+
     override fun observeActive(): Flow<List<Category>> =
         categoryDao.observeActive().map { categories -> categories.map { it.toDomain() } }
 

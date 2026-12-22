@@ -62,6 +62,29 @@ class RoomCategoryRepositoryTest {
     }
 
     @Test
+    fun observesAllCategoriesIncludingArchivedWhileObserveActiveExcludesArchived() = runBlocking {
+        val income = category(id = "salary", name = "Salary", type = CategoryType.INCOME)
+        val expense = category(id = "food", name = "Food", type = CategoryType.EXPENSE)
+        val archived = category(
+            id = "old",
+            name = "Legacy Bills",
+            type = CategoryType.EXPENSE,
+            updatedAt = timestamp.plusSeconds(1),
+            archivedAt = timestamp.plusSeconds(1)
+        )
+        listOf(income, expense, archived).forEach { database.categoryDao().insert(it.toEntity()) }
+
+        assertEquals(
+            listOf(expense, archived, income),
+            repository.observeAll().first()
+        )
+        assertEquals(
+            listOf(expense, income),
+            repository.observeActive().first()
+        )
+    }
+
+    @Test
     fun createsCategoryAndAllowsDuplicateNames() = runBlocking {
         val first = category(id = "first", name = "Other")
         val second = category(id = "second", name = "Other", type = CategoryType.INCOME)

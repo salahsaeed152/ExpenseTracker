@@ -788,6 +788,7 @@ class AddTransactionViewModelTest {
         val categories = MutableSharedFlow<List<Category>>(extraBufferCapacity = 4)
         var categoriesFlow: Flow<List<Category>> = categories
         var observeActiveCalls = 0
+        override fun observeAll(): Flow<List<Category>> = emptyFlow()
         override fun observeActive(): Flow<List<Category>> {
             observeActiveCalls++
             return categoriesFlow

@@ -24,11 +24,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.components.AccountRow
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsMutationError
@@ -42,10 +44,14 @@ fun AccountsContent(
     onAddAccount: () -> Unit,
     onAccountSelected: (String) -> Unit,
     onAccountActions: (String) -> Unit,
+    onSetOpeningBalance: (AccountUiModel) -> Unit,
     onRenameAccount: (AccountUiModel) -> Unit,
     onArchiveAccount: (AccountUiModel) -> Unit,
+    onRetryObservation: () -> Unit,
     onDismissMutationError: () -> Unit,
     onDismissObservationError: () -> Unit,
+    onDismissBalancesObservationError: () -> Unit,
+    onDismissOpeningBalancesObservationError: () -> Unit,
     showBackButton: Boolean = true
 ) {
     Scaffold(
@@ -79,6 +85,7 @@ fun AccountsContent(
                     ) {
                         InitialObservationErrorState(
                             error = uiState.observationError,
+                            onRetry = onRetryObservation,
                             onDismiss = onDismissObservationError
                         )
                     }
@@ -110,13 +117,23 @@ fun AccountsContent(
                         AccountsListState(
                             accounts = uiState.accounts,
                             isLoading = uiState.isLoading,
+                            canSetOpeningBalance = uiState.hasObservedOpeningBalances &&
+                                uiState.openingBalancesObservationError == null,
                             observationError = uiState.observationError,
+                            balancesObservationError = uiState.balancesObservationError,
+                            openingBalancesObservationError =
+                                uiState.openingBalancesObservationError,
                             onAddAccount = onAddAccount,
                             onAccountSelected = onAccountSelected,
                             onAccountActions = onAccountActions,
+                            onSetOpeningBalance = onSetOpeningBalance,
                             onRenameAccount = onRenameAccount,
                             onArchiveAccount = onArchiveAccount,
-                            onDismissObservationError = onDismissObservationError
+                            onRetryObservation = onRetryObservation,
+                            onDismissObservationError = onDismissObservationError,
+                            onDismissBalancesObservationError = onDismissBalancesObservationError,
+                            onDismissOpeningBalancesObservationError =
+                                onDismissOpeningBalancesObservationError
                         )
                     }
             }
@@ -165,6 +182,7 @@ private fun InitialLoadingState() {
 @Composable
 private fun InitialObservationErrorState(
     error: AccountsObservationError,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Column(
@@ -180,8 +198,13 @@ private fun InitialObservationErrorState(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        TextButton(onClick = onDismiss) {
-            Text("Dismiss")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.accounts_action_retry))
+            }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.accounts_action_dismiss))
+            }
         }
     }
 }
@@ -233,13 +256,20 @@ private fun EmptyAccountsState(onAddAccount: () -> Unit) {
 private fun AccountsListState(
     accounts: List<AccountUiModel>,
     isLoading: Boolean,
+    canSetOpeningBalance: Boolean,
     observationError: AccountsObservationError?,
+    balancesObservationError: AccountsObservationError?,
+    openingBalancesObservationError: AccountsObservationError?,
     onAddAccount: () -> Unit,
     onAccountSelected: (String) -> Unit,
     onAccountActions: (String) -> Unit,
+    onSetOpeningBalance: (AccountUiModel) -> Unit,
     onRenameAccount: (AccountUiModel) -> Unit,
     onArchiveAccount: (AccountUiModel) -> Unit,
-    onDismissObservationError: () -> Unit
+    onRetryObservation: () -> Unit,
+    onDismissObservationError: () -> Unit,
+    onDismissBalancesObservationError: () -> Unit,
+    onDismissOpeningBalancesObservationError: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (isLoading) {
@@ -253,7 +283,27 @@ private fun AccountsListState(
         }
 
         observationError?.let {
-            ObservationErrorBanner(it, onDismiss = onDismissObservationError)
+            ObservationErrorBanner(
+                message = observationErrorMessage(it),
+                onRetry = onRetryObservation,
+                onDismiss = onDismissObservationError
+            )
+        }
+
+        balancesObservationError?.let {
+            ObservationErrorBanner(
+                message = stringResource(R.string.accounts_error_balances),
+                onRetry = onRetryObservation,
+                onDismiss = onDismissBalancesObservationError
+            )
+        }
+
+        openingBalancesObservationError?.let {
+            ObservationErrorBanner(
+                message = stringResource(R.string.accounts_error_opening_balances),
+                onRetry = onRetryObservation,
+                onDismiss = onDismissOpeningBalancesObservationError
+            )
         }
 
         Row(
@@ -275,8 +325,10 @@ private fun AccountsListState(
             items(accounts, key = AccountUiModel::id) { account ->
                 AccountRow(
                     account = account,
+                    canSetOpeningBalance = canSetOpeningBalance,
                     onAccountSelected = onAccountSelected,
                     onAccountActions = onAccountActions,
+                    onSetOpeningBalance = onSetOpeningBalance,
                     onRename = onRenameAccount,
                     onArchive = onArchiveAccount
                 )
@@ -287,13 +339,15 @@ private fun AccountsListState(
 
 @Composable
 private fun ObservationErrorBanner(
-    error: AccountsObservationError,
+    message: String,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit
 ) {
     StatusBanner(
-        message = observationErrorMessage(error),
+        message = message,
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        onRetry = onRetry,
         onDismiss = onDismiss
     )
 }
@@ -307,6 +361,7 @@ private fun MutationErrorBanner(
         message = mutationErrorMessage(error),
         containerColor = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        onRetry = null,
         onDismiss = onDismiss
     )
 }
@@ -316,6 +371,7 @@ private fun StatusBanner(
     message: String,
     containerColor: androidx.compose.ui.graphics.Color,
     contentColor: androidx.compose.ui.graphics.Color,
+    onRetry: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     Card(
@@ -339,8 +395,13 @@ private fun StatusBanner(
                 style = MaterialTheme.typography.bodyMedium,
                 color = contentColor
             )
+            onRetry?.let { retryAction ->
+                TextButton(onClick = retryAction) {
+                    Text(stringResource(R.string.accounts_action_retry))
+                }
+            }
             TextButton(onClick = onDismiss) {
-                Text("Dismiss")
+                Text(stringResource(R.string.accounts_action_dismiss))
             }
         }
     }

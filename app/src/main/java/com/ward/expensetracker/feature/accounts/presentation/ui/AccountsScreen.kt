@@ -19,6 +19,7 @@ fun AccountsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isAddAccountSheetVisible by remember { mutableStateOf(false) }
+    var accountForOpeningBalance by remember { mutableStateOf<AccountUiModel?>(null) }
     var accountToRename by remember { mutableStateOf<AccountUiModel?>(null) }
     var accountToArchive by remember { mutableStateOf<AccountUiModel?>(null) }
 
@@ -32,6 +33,10 @@ fun AccountsScreen(
         },
         onAccountSelected = onAccountSelected,
         onAccountActions = onAccountActions,
+        onSetOpeningBalance = {
+            viewModel.clearOpeningBalanceMutationError()
+            accountForOpeningBalance = it
+        },
         onRenameAccount = {
             viewModel.clearMutationError()
             accountToRename = it
@@ -40,8 +45,11 @@ fun AccountsScreen(
             viewModel.clearMutationError()
             accountToArchive = it
         },
+        onRetryObservation = viewModel::retry,
         onDismissMutationError = viewModel::clearMutationError,
-        onDismissObservationError = viewModel::clearObservationError
+        onDismissObservationError = viewModel::clearObservationError,
+        onDismissBalancesObservationError = viewModel::clearBalancesObservationError,
+        onDismissOpeningBalancesObservationError = viewModel::clearOpeningBalancesObservationError
     )
 
     if (isAddAccountSheetVisible) {
@@ -56,6 +64,22 @@ fun AccountsScreen(
                 isAddAccountSheetVisible = false
             },
             onCreated = { isAddAccountSheetVisible = false }
+        )
+    }
+
+    accountForOpeningBalance?.let { account ->
+        SetOpeningBalanceDialog(
+            account = account,
+            uiState = uiState,
+            onCreateOpeningBalance = { accountId, amountText, onSuccess ->
+                viewModel.createOpeningBalance(accountId, amountText, onSuccess)
+            },
+            onDismissMutationError = viewModel::clearOpeningBalanceMutationError,
+            onDismiss = {
+                viewModel.clearOpeningBalanceMutationError()
+                accountForOpeningBalance = null
+            },
+            onCreated = { accountForOpeningBalance = null }
         )
     }
 

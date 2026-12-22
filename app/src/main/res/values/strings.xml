@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Expense Tracker</string>
     <string name="nav_home">Home</string>
+    <string name="nav_transactions">Transactions</string>
     <string name="nav_accounts">Accounts</string>
     <string name="cd_add_transaction">Add transaction</string>
 
@@ -20,6 +21,7 @@
     <string name="home_accounts_empty_action">Open accounts</string>
 
     <string name="home_recent_transactions_title">Recent transactions</string>
+    <string name="home_transactions_see_all">See all</string>
     <string name="home_transactions_empty_title">No transactions yet</string>
     <string name="home_transactions_empty_message">Recorded income, expenses, and transfers will appear here.</string>
     <string name="home_transactions_empty_action">Add transaction</string>
@@ -36,6 +38,143 @@
     <string name="home_error_accounts">Couldn\'t load accounts.</string>
     <string name="home_error_transactions">Couldn\'t load recent transactions.</string>
     <string name="home_error_categories">Some category names are currently unavailable.</string>
+    <string name="home_balances_section_title">Totals by currency</string>
+    <string name="home_balances_includes_archived">Includes archived accounts</string>
+    <string name="home_error_balances">Couldn\'t load account balances.</string>
     <string name="home_action_retry">Retry</string>
     <string name="home_action_dismiss">Dismiss</string>
+
+    <string name="transactions_title">Transactions</string>
+    <plurals name="transactions_summary_count">
+        <item quantity="one">%1$d transaction</item>
+        <item quantity="other">%1$d transactions</item>
+    </plurals>
+    <string name="transactions_filter_all">All</string>
+    <string name="transactions_filter_income">Income</string>
+    <string name="transactions_filter_expenses">Expenses</string>
+    <string name="transactions_filter_transfers">Transfers</string>
+    <string name="transactions_filter_all_accounts">All accounts</string>
+    <string name="transactions_filter_account_label">Account: %1$s</string>
+    <string name="transactions_filter_show_voided">Show voided</string>
+    <string name="transactions_filter_reset">Reset filters</string>
+    <string name="transactions_account_archived_suffix">%1$s (Archived)</string>
+    <string name="transactions_category_archived_suffix">%1$s (Archived)</string>
+    <string name="transactions_unknown_account">Unknown account</string>
+    <string name="transactions_unavailable_category">Unavailable category</string>
+    <string name="transactions_type_income">Income</string>
+    <string name="transactions_type_expense">Expense</string>
+    <string name="transactions_type_transfer">Transfer</string>
+    <string name="transactions_type_transfer_fee">Transfer fee</string>
+    <string name="transactions_transfer_route">%1$s → %2$s</string>
+    <string name="transactions_transfer_secondary_amount">→ %1$s</string>
+    <string name="transactions_badge_voided">Voided</string>
+    <string name="transactions_badge_excluded_parent">Excluded (transfer voided)</string>
+    <string name="transactions_badge_fee">Fee</string>
+    <string name="transactions_date_today">Today</string>
+    <string name="transactions_date_yesterday">Yesterday</string>
+
+    <string name="transactions_loading_cd">Loading transactions</string>
+    <string name="transactions_empty_title">No transactions yet</string>
+    <string name="transactions_empty_message">Recorded income, expenses, and transfers will appear here.</string>
+    <string name="transactions_filtered_empty_title">No matching transactions</string>
+    <string name="transactions_filtered_empty_message">Try changing or resetting your active filters.</string>
+    <string name="transactions_error_title">Couldn\'t load transactions.</string>
+    <string name="transactions_error_accounts">Account names are currently unavailable.</string>
+    <string name="transactions_error_categories">Category names are currently unavailable.</string>
+    <string name="transactions_action_retry">Retry</string>
+    <string name="transactions_action_dismiss">Dismiss</string>
+    <string name="transactions_row_cd">%1$s, %2$s</string>
+
+    <string name="transaction_detail_title">Transaction details</string>
+    <string name="transaction_detail_status_label">Status</string>
+    <string name="transaction_detail_status_active">Active</string>
+    <string name="transaction_detail_status_voided">Voided</string>
+    <string name="transaction_detail_status_excluded_parent">Excluded (parent transfer voided)</string>
+    <string name="transaction_detail_type_label">Type</string>
+    <string name="transaction_detail_amount_label">Amount</string>
+    <string name="transaction_detail_sent_label">Sent</string>
+    <string name="transaction_detail_received_label">Received</string>
+    <string name="transaction_detail_account_label">Account</string>
+    <string name="transaction_detail_from_account_label">From account</string>
+    <string name="transaction_detail_to_account_label">To account</string>
+    <string name="transaction_detail_category_label">Category</string>
+    <string name="transaction_detail_transfer_rate_label">Applied rate</string>
+    <string name="transaction_detail_transfer_rate_value">1 %1$s = %2$s %3$s</string>
+    <string name="transaction_detail_reporting_rate_label">Reporting rate</string>
+    <string name="transaction_detail_reporting_rate_value">1 %1$s = %2$s EGP</string>
+    <string name="transaction_detail_linked_fee_label">Linked fee</string>
+    <string name="transaction_detail_linked_fee_active">%1$s (Active)</string>
+    <string name="transaction_detail_linked_fee_voided">%1$s (Voided)</string>
+    <string name="transaction_detail_linked_fee_excluded">%1$s (Excluded with voided transfer)</string>
+    <string name="transaction_detail_parent_transfer_label">Parent transfer ID</string>
+    <string name="transaction_detail_occurred_at_label">Occurred at</string>
+    <string name="transaction_detail_created_at_label">Recorded at</string>
+    <string name="transaction_detail_voided_at_label">Voided at</string>
+    <string name="transaction_detail_note_label">Note</string>
+    <string name="transaction_detail_excluded_fee_explanation">This transfer fee is already excluded from balances and financial summaries because its parent transfer was voided. It cannot be voided independently here.</string>
+    <string name="transaction_detail_action_void">Void transaction</string>
+    <string name="transaction_detail_action_close">Close</string>
+
+    <string name="transaction_void_confirm_title">Void this transaction?</string>
+    <string name="transaction_void_confirm_message">Voiding permanently excludes this transaction from account balances and financial summaries. This cannot be undone.</string>
+    <string name="transaction_void_confirm_linked_fee_active">This transfer has a linked transfer fee (%1$s) that will also be excluded from account balances and summaries.</string>
+    <string name="transaction_void_confirm_linked_fee_voided">Its linked transfer fee (%1$s) is already voided.</string>
+    <string name="transaction_void_confirm_linked_fee_excluded">Its linked transfer fee (%1$s) is already excluded with this transfer.</string>
+    <string name="transaction_void_action_confirm">Confirm void</string>
+    <string name="transaction_void_action_voiding">Voiding…</string>
+    <string name="transaction_void_action_cancel">Cancel</string>
+    <string name="transaction_void_progress_cd">Voiding transaction</string>
+    <string name="transaction_void_error_not_found">This transaction is no longer available.</string>
+    <string name="transaction_void_error_already_voided">This transaction has already been voided.</string>
+    <string name="transaction_void_error_invalid_timestamp">The void timestamp is invalid for this transaction.</string>
+    <string name="transaction_void_error_unexpected">Couldn\'t void the transaction.</string>
+
+    <string name="accounts_balance_label">Balance: %1$s</string>
+    <string name="accounts_opening_balance_label">Opening: %1$s</string>
+    <string name="accounts_action_set_opening_balance">Set opening balance</string>
+    <string name="accounts_action_set_opening_balance_cd">Set opening balance for %1$s</string>
+    <string name="accounts_action_retry">Retry</string>
+    <string name="accounts_action_dismiss">Dismiss</string>
+    <string name="accounts_error_balances">Couldn\'t load account balances.</string>
+    <string name="accounts_error_opening_balances">Couldn\'t load opening balances.</string>
+
+    <string name="opening_balance_dialog_title">Set opening balance</string>
+    <string name="opening_balance_dialog_subtitle">Immutable starting balance for %1$s. Currency is fixed to %2$s.</string>
+    <string name="opening_balance_amount_label">Opening balance</string>
+    <string name="opening_balance_amount_helper">Enter a positive, negative, or zero amount.</string>
+    <string name="opening_balance_action_save">Save</string>
+    <string name="opening_balance_action_saving">Saving…</string>
+    <string name="opening_balance_action_cancel">Cancel</string>
+    <string name="opening_balance_action_save_cd">Save opening balance for %1$s</string>
+    <string name="opening_balance_saving_cd">Saving opening balance</string>
+
+    <string name="opening_balance_error_blank">Enter an opening balance amount.</string>
+    <string name="opening_balance_error_invalid_decimal">Enter a valid number (for example, 1000.00, 0, or -250.50).</string>
+    <string name="opening_balance_error_rounds_to_zero">Non-zero amounts that round to 0.00 aren\'t allowed. Enter 0 for a zero opening balance.</string>
+    <string name="opening_balance_error_overflow">Amount is too large for this currency.</string>
+    <string name="opening_balance_error_duplicate">This opening balance already exists.</string>
+    <string name="opening_balance_error_duplicate_for_account">This account already has an opening balance.</string>
+    <string name="opening_balance_error_account_not_found">This account is no longer available.</string>
+    <string name="opening_balance_error_account_archived">Opening balances can\'t be set for archived accounts.</string>
+    <string name="opening_balance_error_currency_mismatch">Currency mismatch.</string>
+    <string name="opening_balance_error_unexpected">Couldn\'t save opening balance.</string>
+    <string name="account_ledger_title">Account ledger</string>
+    <string name="account_ledger_action_back">Back</string>
+    <string name="account_ledger_current_balance_label">Current balance</string>
+    <string name="account_ledger_balance_unavailable">Calculating…</string>
+    <string name="account_ledger_balance_unverified_hint">Balance unverified while observation is pending or failed.</string>
+    <string name="account_ledger_opening_summary_label">Opening balance: %1$s</string>
+    <string name="account_ledger_opening_balance_title">Opening balance</string>
+    <string name="account_ledger_badge_opening_balance">Opening Balance</string>
+    <string name="account_ledger_opening_balance_row_cd">Opening balance %1$s for %2$s</string>
+    <string name="account_ledger_empty_title">No ledger entries yet</string>
+    <string name="account_ledger_empty_message">Transactions and opening balances for this account will appear here.</string>
+    <string name="account_ledger_filtered_empty_title">No matching entries</string>
+    <string name="account_ledger_filtered_empty_message">Try changing or resetting your active filters.</string>
+    <string name="account_ledger_missing_title">Account not found</string>
+    <string name="account_ledger_loading_cd">Loading account ledger</string>
+    <string name="account_ledger_error_transactions">Couldn\'t load ledger transactions.</string>
+    <string name="account_ledger_error_accounts">Account details are currently unavailable.</string>
+    <string name="account_ledger_error_opening_balances">Opening balances are currently unavailable.</string>
+    <string name="account_ledger_error_categories">Category names are currently unavailable.</string>
 </resources>

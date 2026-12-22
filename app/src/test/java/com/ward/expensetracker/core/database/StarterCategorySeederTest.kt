@@ -323,7 +323,7 @@ class StarterCategorySeederTest {
         // Migrate schema to v4 without running callback to simulate a prior aborted seed leaving no marker.
         var database = Room.databaseBuilder<ExpenseTrackerDatabase>(context, dbName)
             .setDriver(AndroidSQLiteDriver())
-            .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
             .build()
         assertNull(database.initializationMarkerDao().findByKey(StarterCategorySeeder.MARKER_KEY))
         assertTrue(database.categoryDao().observeAll().first().isEmpty())
@@ -350,7 +350,7 @@ class StarterCategorySeederTest {
         // Migrate schema to v4 without running callback so the DB is empty with no marker.
         var database = Room.databaseBuilder<ExpenseTrackerDatabase>(context, dbName)
             .setDriver(AndroidSQLiteDriver())
-            .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
             .build()
         database.initializationMarkerDao().findByKey(StarterCategorySeeder.MARKER_KEY)
         database.close()
@@ -403,7 +403,7 @@ class StarterCategorySeederTest {
             // Migrate schema to v4 without running callback so the DB is empty with no marker.
             val migratedDb = Room.databaseBuilder<ExpenseTrackerDatabase>(context, dbName)
                 .setDriver(AndroidSQLiteDriver())
-                .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+                .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
                 .build()
             migratedDb.initializationMarkerDao().findByKey(StarterCategorySeeder.MARKER_KEY)
             migratedDb.close()
@@ -474,7 +474,7 @@ class StarterCategorySeederTest {
     private fun openDatabase(name: String, clock: Clock): ExpenseTrackerDatabase =
         Room.databaseBuilder<ExpenseTrackerDatabase>(context, name)
             .setDriver(AndroidSQLiteDriver())
-            .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
             .addCallback(StarterCategoryDatabaseCallback(clock))
             .build()
 

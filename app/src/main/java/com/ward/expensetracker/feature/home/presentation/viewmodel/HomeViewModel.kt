@@ -4,20 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.Category
+import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.domain.model.ExpenseTransaction
 import com.ward.expensetracker.domain.model.IncomeTransaction
 import com.ward.expensetracker.domain.model.Money
 import com.ward.expensetracker.domain.model.Transaction
 import com.ward.expensetracker.domain.model.TransferTransaction
+import com.ward.expensetracker.core.presentation.MoneyFormatter
+import com.ward.expensetracker.domain.usecase.ObserveAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase
 import com.ward.expensetracker.feature.accounts.presentation.model.toUiModel
 import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.math.BigDecimal
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -31,7 +30,8 @@ import kotlinx.coroutines.launch
 class HomeViewModel @Inject constructor(
     private val observeAllAccountsUseCase: ObserveAllAccountsUseCase,
     private val observeAllTransactionsUseCase: ObserveAllTransactionsUseCase,
-    private val observeActiveCategoriesUseCase: ObserveActiveCategoriesUseCase
+    private val observeActiveCategoriesUseCase: ObserveActiveCategoriesUseCase,
+    private val observeAccountBalancesUseCase: ObserveAccountBalancesUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -39,30 +39,38 @@ class HomeViewModel @Inject constructor(
     private var allAccounts: List<Account> = emptyList()
     private var allTransactions: List<Transaction> = emptyList()
     private var activeCategories: List<Category> = emptyList()
+    private var balancesByAccountId: Map<String, Money> = emptyMap()
+    private var totalsByCurrency: Map<Currency, Money> = emptyMap()
 
     private var accountsObserved = false
     private var transactionsObserved = false
     private var categoriesObserved = false
+    private var balancesObserved = false
 
     private var accountsError = false
     private var transactionsError = false
     private var categoriesError = false
+    private var balancesError = false
     private var errorDismissed = false
     private var categoryWarningDismissed = false
+    private var balancesWarningDismissed = false
 
     private var accountsJob: Job? = null
     private var transactionsJob: Job? = null
     private var categoriesJob: Job? = null
+    private var balancesJob: Job? = null
 
     init {
         startAccountsObservation()
         startTransactionsObservation()
         startCategoriesObservation()
+        startBalancesObservation()
     }
 
     fun retry() {
         errorDismissed = false
         categoryWarningDismissed = false
+        balancesWarningDismissed = false
         if (accountsError || accountsJob?.isActive != true) {
             startAccountsObservation()
         }
@@ -71,6 +79,9 @@ class HomeViewModel @Inject constructor(
         }
         if (categoriesError || categoriesJob?.isActive != true) {
             startCategoriesObservation()
+        }
+        if (balancesError || balancesJob?.isActive != true) {
+            startBalancesObservation()
         }
         rebuildUiState()
     }
@@ -82,6 +93,11 @@ class HomeViewModel @Inject constructor(
 
     fun dismissCategoryWarning() {
         categoryWarningDismissed = true
+        rebuildUiState()
+    }
+
+    fun dismissBalancesWarning() {
+        balancesWarningDismissed = true
         rebuildUiState()
     }
 
@@ -145,12 +161,57 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private fun startBalancesObservation() {
+        balancesJob?.cancel()
+        balancesError = false
+        balancesJob = viewModelScope.launch {
+            observeAccountBalancesUseCase()
+                .catch { failure ->
+                    if (failure is CancellationException) throw failure
+                    balancesError = true
+                    balancesWarningDismissed = false
+                    rebuildUiState()
+                }
+                .collect { snapshot ->
+                    balancesByAccountId = snapshot.balancesByAccountId
+                    totalsByCurrency = snapshot.totalsByCurrency
+                    balancesObserved = true
+                    balancesError = false
+                    rebuildUiState()
+                }
+        }
+    }
+
     private fun rebuildUiState() {
         val accountsById = allAccounts.associateBy(Account::id)
         val categoriesById = activeCategories.associateBy(Category::id)
         val activeAccounts = allAccounts
             .filter { it.archivedAt == null }
-            .map(Account::toUiModel)
+            .map { account ->
+                val currentBalanceDisplay = if (balancesObserved) {
+                    balancesByAccountId[account.id]
+                        ?.takeIf { it.currency == account.currency }
+                        ?.let(MoneyFormatter::format)
+                } else {
+                    null
+                }
+                account.toUiModel(
+                    currentBalanceDisplay = currentBalanceDisplay,
+                    hasOpeningBalance = false,
+                    openingBalanceDisplay = null
+                )
+            }
+
+        val currencyTotals = if (balancesObserved) {
+            totalsByCurrency.entries.map { (currency, total) ->
+                HomeCurrencyTotalUiModel(
+                    currencyCode = currency.code,
+                    totalDisplay = MoneyFormatter.format(total)
+                )
+            }
+        } else {
+            emptyList()
+        }
 
         val voidedTransferIds = allTransactions
             .filter { it is TransferTransaction && it.voidedAt != null }
@@ -185,12 +246,15 @@ class HomeViewModel @Inject constructor(
 
         _uiState.value = HomeUiState(
             activeAccounts = activeAccounts,
+            currencyTotals = currencyTotals,
             recentTransactions = recentTransactions,
             isLoading = !allCoreResolved,
             hasObservedAccounts = accountsObserved,
             hasObservedTransactions = transactionsObserved,
+            hasObservedBalances = balancesObserved,
             observationError = observationError,
-            categoryLookupUnavailable = categoriesError && !categoryWarningDismissed
+            categoryLookupUnavailable = categoriesError && !categoryWarningDismissed,
+            balancesUnavailable = balancesError && !balancesWarningDismissed
         )
     }
 
@@ -266,15 +330,7 @@ class HomeViewModel @Inject constructor(
     companion object {
         const val MAX_RECENT_TRANSACTIONS = 5
 
-        internal fun formatMoney(money: Money, prefix: String = ""): String {
-            val decimal = BigDecimal.valueOf(money.minorUnits, money.currency.minorUnitDigits)
-            val pattern = if (money.currency.minorUnitDigits > 0) {
-                "#,##0.${"0".repeat(money.currency.minorUnitDigits)}"
-            } else {
-                "#,##0"
-            }
-            val formatter = DecimalFormat(pattern, DecimalFormatSymbols(Locale.ROOT))
-            return "$prefix${formatter.format(decimal)} ${money.currency.code}"
-        }
+        internal fun formatMoney(money: Money, prefix: String = ""): String =
+            MoneyFormatter.format(money, prefix)
     }
 }

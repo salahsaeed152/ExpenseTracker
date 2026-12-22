@@ -3,6 +3,7 @@ package com.ward.expensetracker.core.di
 import android.content.Context
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
 import com.ward.expensetracker.feature.accounts.data.local.AccountDao
+import com.ward.expensetracker.feature.accounts.data.local.OpeningBalanceDao
 import com.ward.expensetracker.feature.categories.data.local.CategoryDao
 import com.ward.expensetracker.feature.transactions.data.local.TransactionDao
 import dagger.Module
@@ -32,4 +33,8 @@ object DatabaseModule {
     @Provides
     fun provideTransactionDao(database: ExpenseTrackerDatabase): TransactionDao =
         database.transactionDao()
+
+    @Provides
+    fun provideOpeningBalanceDao(database: ExpenseTrackerDatabase): OpeningBalanceDao =
+        database.openingBalanceDao()
 }

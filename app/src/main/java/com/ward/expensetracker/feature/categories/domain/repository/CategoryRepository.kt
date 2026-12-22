@@ -5,6 +5,8 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 interface CategoryRepository {
+    fun observeAll(): Flow<List<Category>>
+
     fun observeActive(): Flow<List<Category>>
 
     /** Throws [CategoryAlreadyExistsException] when the ID is already in use. */

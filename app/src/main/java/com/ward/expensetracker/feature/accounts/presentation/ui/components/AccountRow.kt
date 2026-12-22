@@ -23,22 +23,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import java.util.Locale
 
 @Composable
 fun AccountRow(
     account: AccountUiModel,
+    canSetOpeningBalance: Boolean,
     onAccountSelected: (String) -> Unit,
     onAccountActions: (String) -> Unit,
+    onSetOpeningBalance: (AccountUiModel) -> Unit,
     onRename: (AccountUiModel) -> Unit,
     onArchive: (AccountUiModel) -> Unit
 ) {
     var actionsExpanded by remember(account.id) { mutableStateOf(false) }
+    val showSetOpeningBalance = canSetOpeningBalance && !account.hasOpeningBalance
+    val setOpeningBalanceCd = stringResource(
+        R.string.accounts_action_set_opening_balance_cd,
+        account.name
+    )
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -69,6 +79,25 @@ fun AccountRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                account.currentBalanceDisplay?.let { balanceDisplay ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.accounts_balance_label, balanceDisplay),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                account.openingBalanceDisplay?.let { openingBalanceDisplay ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.accounts_opening_balance_label,
+                            openingBalanceDisplay
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Box {
@@ -79,6 +108,7 @@ fun AccountRow(
                     },
                     modifier = Modifier
                         .padding(end = 8.dp)
+                        .testTag("account_more_button_${account.id}")
                         .semantics {
                             contentDescription = "More actions for ${account.name}"
                         }
@@ -89,6 +119,20 @@ fun AccountRow(
                     expanded = actionsExpanded,
                     onDismissRequest = { actionsExpanded = false }
                 ) {
+                    if (showSetOpeningBalance) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.accounts_action_set_opening_balance)) },
+                            onClick = {
+                                actionsExpanded = false
+                                onSetOpeningBalance(account)
+                            },
+                            modifier = Modifier
+                                .testTag("account_set_opening_balance_${account.id}")
+                                .semantics {
+                                    contentDescription = setOpeningBalanceCd
+                                }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Rename") },
                         onClick = {

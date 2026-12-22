@@ -8,11 +8,15 @@ import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.domain.model.ExpenseTransaction
 import com.ward.expensetracker.domain.model.IncomeTransaction
 import com.ward.expensetracker.domain.model.Money
+import com.ward.expensetracker.domain.model.OpeningBalance
 import com.ward.expensetracker.domain.model.ReportingRateSnapshot
 import com.ward.expensetracker.domain.model.Transaction
 import com.ward.expensetracker.domain.model.TransferRateSnapshot
 import com.ward.expensetracker.domain.model.TransferTransaction
+import com.ward.expensetracker.domain.usecase.CalculateAccountBalancesUseCase
+import com.ward.expensetracker.domain.usecase.ObserveAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountRepository
+import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalanceRepository
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
 import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
@@ -20,6 +24,8 @@ import com.ward.expensetracker.feature.transactions.domain.repository.Transactio
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
 import java.math.BigDecimal
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +52,7 @@ class HomeViewModelTest {
     private lateinit var accountRepository: FakeAccountRepository
     private lateinit var transactionRepository: FakeTransactionRepository
     private lateinit var categoryRepository: FakeCategoryRepository
+    private lateinit var openingBalanceRepository: FakeOpeningBalanceRepository
 
     @Before
     fun setUp() {
@@ -54,6 +61,7 @@ class HomeViewModelTest {
         accountRepository = FakeAccountRepository()
         transactionRepository = FakeTransactionRepository()
         categoryRepository = FakeCategoryRepository()
+        openingBalanceRepository = FakeOpeningBalanceRepository()
     }
 
     @After
@@ -278,10 +286,359 @@ class HomeViewModelTest {
         assertEquals(listOf("cash"), recovered.activeAccounts.map { it.id })
     }
 
+    @Test
+    fun displaysPositiveNegativeAndZeroBalancesAndSeparateTotalsInDeterministicOrder() =
+        runTest(dispatcher) {
+            val viewModel = createViewModel()
+            runCurrent()
+
+            val usd = account(id = "usd", name = "USD Card", currency = Currency.USD)
+            val sar = account(id = "sar", name = "SAR Wallet", currency = Currency.SAR)
+            val egp = account(id = "egp", name = "EGP Cash", currency = Currency.EGP)
+
+            val obs = listOf(
+                openingBalance("ob-usd", "usd", -25_000L, Currency.USD),
+                openingBalance("ob-sar", "sar", 0L, Currency.SAR),
+                openingBalance("ob-egp", "egp", 100_000L, Currency.EGP)
+            )
+            val txs = listOf(
+                income("inc-egp", "egp", 25_050L, Currency.EGP),
+                expense(
+                    id = "exp-usd",
+                    sourceAccountId = "usd",
+                    minorUnits = 5_000L,
+                    currency = Currency.USD
+                )
+            )
+
+            // Emit in reverse currency order to verify deterministic enum ordering: EGP, SAR, USD.
+            accountRepository.allAccounts.emit(listOf(usd, sar, egp))
+            transactionRepository.allTransactions.emit(txs)
+            runCurrent()
+
+            // Before balances emit, active account balance displays must stay null (no fake zero).
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertFalse(viewModel.uiState.value.hasObservedBalances)
+            assertTrue(viewModel.uiState.value.activeAccounts.all { it.currentBalanceDisplay == null })
+            assertTrue(viewModel.uiState.value.currencyTotals.isEmpty())
+
+            openingBalanceRepository.allOpeningBalances.emit(obs)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.hasObservedBalances)
+            assertFalse(state.balancesUnavailable)
+
+            val byId = state.activeAccounts.associateBy { it.id }
+            assertEquals("1,250.50 EGP", byId.getValue("egp").currentBalanceDisplay)
+            assertEquals("0.00 SAR", byId.getValue("sar").currentBalanceDisplay)
+            assertEquals("-300.00 USD", byId.getValue("usd").currentBalanceDisplay)
+
+            assertEquals(
+                listOf(
+                    HomeCurrencyTotalUiModel("EGP", "1,250.50 EGP"),
+                    HomeCurrencyTotalUiModel("SAR", "0.00 SAR"),
+                    HomeCurrencyTotalUiModel("USD", "-300.00 USD")
+                ),
+                state.currencyTotals
+            )
+        }
+
+    @Test
+    fun leavesMissingAccountBalanceEntryNullWithoutFabricatingZero() = runTest(dispatcher) {
+        val cash = account(id = "cash", name = "Cash", currency = Currency.EGP)
+        val missing = account(id = "new-usd", name = "New USD", currency = Currency.USD)
+        accountRepository.allAccountsFlowFactory = { callIndex ->
+            if (callIndex == 1) {
+                flow { emit(listOf(cash, missing)) }
+            } else {
+                // Balance observer only sees `cash` — `missing` must remain null.
+                flow { emit(listOf(cash)) }
+            }
+        }
+
+        val viewModel = createViewModel()
+        runCurrent()
+        transactionRepository.allTransactions.emit(emptyList())
+        openingBalanceRepository.allOpeningBalances.emit(
+            listOf(openingBalance("ob-cash", "cash", 10_000L, Currency.EGP))
+        )
+        runCurrent()
+
+        val byId = viewModel.uiState.value.activeAccounts.associateBy { it.id }
+        assertEquals("100.00 EGP", byId.getValue("cash").currentBalanceDisplay)
+        assertNull(byId.getValue("new-usd").currentBalanceDisplay)
+    }
+
+    @Test
+    fun includesArchivedAccountsInTotalsEvenWhenNoActiveAccountsExist() = runTest(dispatcher) {
+        val archivedEgp = account(
+            id = "arch-egp",
+            name = "Old EGP",
+            currency = Currency.EGP,
+            archivedAt = Instant.parse("2026-01-10T00:00:00Z")
+        )
+        val archivedUsd = account(
+            id = "arch-usd",
+            name = "Old USD",
+            currency = Currency.USD,
+            archivedAt = Instant.parse("2026-01-10T00:00:00Z")
+        )
+
+        val viewModel = createViewModel()
+        runCurrent()
+
+        accountRepository.allAccounts.emit(listOf(archivedEgp, archivedUsd))
+        transactionRepository.allTransactions.emit(
+            listOf(income("inc-1", "arch-egp", 50_000L, Currency.EGP))
+        )
+        openingBalanceRepository.allOpeningBalances.emit(
+            listOf(
+                openingBalance("ob-egp", "arch-egp", 25_000L, Currency.EGP),
+                openingBalance("ob-usd", "arch-usd", 0L, Currency.USD)
+            )
+        )
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.activeAccounts.isEmpty())
+        assertTrue(state.hasObservedBalances)
+        assertEquals(
+            listOf(
+                HomeCurrencyTotalUiModel("EGP", "750.00 EGP"),
+                HomeCurrencyTotalUiModel("USD", "0.00 USD")
+            ),
+            state.currencyTotals
+        )
+    }
+
+    @Test
+    fun updatesBalancesAndTotalsReactivelyOnAccountTransactionAndOpeningBalanceChanges() =
+        runTest(dispatcher) {
+            val cash = account(id = "cash", name = "Cash", currency = Currency.EGP)
+            val usd = account(id = "usd", name = "USD Bank", currency = Currency.USD)
+            val viewModel = createViewModel()
+            runCurrent()
+
+            accountRepository.allAccounts.emit(listOf(cash))
+            transactionRepository.allTransactions.emit(emptyList())
+            openingBalanceRepository.allOpeningBalances.emit(emptyList())
+            runCurrent()
+
+            assertEquals(
+                listOf(HomeCurrencyTotalUiModel("EGP", "0.00 EGP")),
+                viewModel.uiState.value.currencyTotals
+            )
+
+            // Account change adds USD.
+            accountRepository.allAccounts.emit(listOf(cash, usd))
+            runCurrent()
+            assertEquals(
+                listOf(
+                    HomeCurrencyTotalUiModel("EGP", "0.00 EGP"),
+                    HomeCurrencyTotalUiModel("USD", "0.00 USD")
+                ),
+                viewModel.uiState.value.currencyTotals
+            )
+
+            // Opening balance change updates cash and EGP total.
+            openingBalanceRepository.allOpeningBalances.emit(
+                listOf(openingBalance("ob-cash", "cash", 20_000L, Currency.EGP))
+            )
+            runCurrent()
+            assertEquals(
+                "200.00 EGP",
+                viewModel.uiState.value.activeAccounts.first { it.id == "cash" }.currentBalanceDisplay
+            )
+            assertEquals(
+                listOf(
+                    HomeCurrencyTotalUiModel("EGP", "200.00 EGP"),
+                    HomeCurrencyTotalUiModel("USD", "0.00 USD")
+                ),
+                viewModel.uiState.value.currencyTotals
+            )
+
+            // Transaction change updates usd and USD total.
+            transactionRepository.allTransactions.emit(
+                listOf(income("inc-usd", "usd", 15_000L, Currency.USD))
+            )
+            runCurrent()
+            assertEquals(
+                "150.00 USD",
+                viewModel.uiState.value.activeAccounts.first { it.id == "usd" }.currentBalanceDisplay
+            )
+            assertEquals(
+                listOf(
+                    HomeCurrencyTotalUiModel("EGP", "200.00 EGP"),
+                    HomeCurrencyTotalUiModel("USD", "150.00 USD")
+                ),
+                viewModel.uiState.value.currencyTotals
+            )
+        }
+
+    @Test
+    fun balanceFailureIsIndependentPreservesLastSnapshotDismissesAndRetriesOnlyBalanceCollector() =
+        runTest(dispatcher) {
+            val cash = account(id = "cash", name = "Cash", currency = Currency.EGP)
+            val failureGate = CompletableDeferred<Unit>()
+            openingBalanceRepository.allFlowFactory = {
+                flow {
+                    emit(listOf(openingBalance("ob-cash", "cash", 40_000L, Currency.EGP)))
+                    failureGate.await()
+                    throw IllegalStateException("stream dropped")
+                }
+            }
+
+            val viewModel = createViewModel()
+            runCurrent()
+
+            accountRepository.allAccounts.emit(listOf(cash))
+            transactionRepository.allTransactions.emit(emptyList())
+            categoryRepository.activeCategories.emit(emptyList())
+            runCurrent()
+
+            assertEquals("400.00 EGP", viewModel.uiState.value.activeAccounts.single().currentBalanceDisplay)
+            assertFalse(viewModel.uiState.value.balancesUnavailable)
+
+            failureGate.complete(Unit)
+            runCurrent()
+
+            val failed = viewModel.uiState.value
+            assertFalse(failed.isLoading)
+            assertNull(failed.observationError)
+            assertFalse(failed.categoryLookupUnavailable)
+            assertTrue(failed.balancesUnavailable)
+            // Last successful balance snapshot must be preserved!
+            assertEquals("400.00 EGP", failed.activeAccounts.single().currentBalanceDisplay)
+            assertEquals(
+                listOf(HomeCurrencyTotalUiModel("EGP", "400.00 EGP")),
+                failed.currencyTotals
+            )
+
+            // Dismissing balance warning clears only balancesUnavailable.
+            viewModel.dismissBalancesWarning()
+            assertFalse(viewModel.uiState.value.balancesUnavailable)
+            assertNull(viewModel.uiState.value.observationError)
+
+            // Retry must NOT restart healthy Home accounts/transactions/categories collectors.
+            val accountCallsBeforeRetry = accountRepository.observeAllCalls
+            val transactionCallsBeforeRetry = transactionRepository.observeAllCalls
+            val categoryCallsBeforeRetry = categoryRepository.observeActiveCalls
+            val openingCallsBeforeRetry = openingBalanceRepository.observeAllCalls
+
+            openingBalanceRepository.allFlowFactory = null
+            viewModel.retry()
+            runCurrent()
+
+            // ObserveAccountBalancesUseCase re-subscribes to accounts/transactions/openingBalances (+1 each),
+            // while HomeViewModel's own healthy accounts/transactions/categories collectors stay untouched.
+            assertEquals(accountCallsBeforeRetry + 1, accountRepository.observeAllCalls)
+            assertEquals(transactionCallsBeforeRetry + 1, transactionRepository.observeAllCalls)
+            assertEquals(categoryCallsBeforeRetry, categoryRepository.observeActiveCalls)
+            assertEquals(openingCallsBeforeRetry + 1, openingBalanceRepository.observeAllCalls)
+
+            accountRepository.allAccounts.emit(listOf(cash))
+            transactionRepository.allTransactions.emit(emptyList())
+            openingBalanceRepository.allOpeningBalances.emit(
+                listOf(openingBalance("ob-cash", "cash", 65_000L, Currency.EGP))
+            )
+            runCurrent()
+
+            val recovered = viewModel.uiState.value
+            assertFalse(recovered.balancesUnavailable)
+            assertEquals("650.00 EGP", recovered.activeAccounts.single().currentBalanceDisplay)
+            assertEquals(
+                listOf(HomeCurrencyTotalUiModel("EGP", "650.00 EGP")),
+                recovered.currencyTotals
+            )
+        }
+
+    @Test
+    fun balanceCancellationExceptionIsRethrownAndNotConvertedIntoError() = runTest(dispatcher) {
+        openingBalanceRepository.allFlowFactory = {
+            flow { throw CancellationException("balances cancelled") }
+        }
+        val viewModel = createViewModel()
+        runCurrent()
+
+        accountRepository.allAccounts.emit(listOf(account(id = "cash", name = "Cash")))
+        transactionRepository.allTransactions.emit(emptyList())
+        categoryRepository.activeCategories.emit(emptyList())
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertNull(state.observationError)
+        assertFalse(state.balancesUnavailable)
+        assertFalse(state.hasObservedBalances)
+    }
+
+    @Test
+    fun domainValidationAndArithmeticExceptionsSurfaceAsBalancesUnavailableWithoutCrashing() =
+        runTest(dispatcher) {
+            val cash = account(id = "cash", name = "Cash", currency = Currency.EGP)
+
+            // MultipleOpeningBalancesException (domain validation error).
+            val dupVm = createViewModel()
+            runCurrent()
+            accountRepository.allAccounts.emit(listOf(cash))
+            transactionRepository.allTransactions.emit(emptyList())
+            categoryRepository.activeCategories.emit(emptyList())
+            openingBalanceRepository.allOpeningBalances.emit(
+                listOf(
+                    openingBalance("ob-1", "cash", 100L, Currency.EGP),
+                    openingBalance("ob-2", "cash", 200L, Currency.EGP)
+                )
+            )
+            runCurrent()
+
+            assertFalse(dupVm.uiState.value.isLoading)
+            assertNull(dupVm.uiState.value.observationError)
+            assertTrue(dupVm.uiState.value.balancesUnavailable)
+            assertEquals(listOf("cash"), dupVm.uiState.value.activeAccounts.map { it.id })
+
+            // ArithmeticException (Long overflow).
+            val overflowOpeningRepo = FakeOpeningBalanceRepository()
+            val overflowAccountRepo = FakeAccountRepository()
+            val overflowTxRepo = FakeTransactionRepository()
+            val overflowCatRepo = FakeCategoryRepository()
+            val overflowVm = HomeViewModel(
+                observeAllAccountsUseCase = ObserveAllAccountsUseCase(overflowAccountRepo),
+                observeAllTransactionsUseCase = ObserveAllTransactionsUseCase(overflowTxRepo),
+                observeActiveCategoriesUseCase = ObserveActiveCategoriesUseCase(overflowCatRepo),
+                observeAccountBalancesUseCase = ObserveAccountBalancesUseCase(
+                    accountRepository = overflowAccountRepo,
+                    transactionRepository = overflowTxRepo,
+                    openingBalanceRepository = overflowOpeningRepo,
+                    calculateAccountBalancesUseCase = CalculateAccountBalancesUseCase()
+                )
+            )
+            runCurrent()
+            overflowAccountRepo.allAccounts.emit(listOf(cash))
+            overflowTxRepo.allTransactions.emit(
+                listOf(income("inc-overflow", "cash", 1L, Currency.EGP))
+            )
+            overflowCatRepo.activeCategories.emit(emptyList())
+            overflowOpeningRepo.allOpeningBalances.emit(
+                listOf(openingBalance("ob-max", "cash", Long.MAX_VALUE, Currency.EGP))
+            )
+            runCurrent()
+
+            assertFalse(overflowVm.uiState.value.isLoading)
+            assertNull(overflowVm.uiState.value.observationError)
+            assertTrue(overflowVm.uiState.value.balancesUnavailable)
+        }
+
     private fun createViewModel(): HomeViewModel = HomeViewModel(
         observeAllAccountsUseCase = ObserveAllAccountsUseCase(accountRepository),
         observeAllTransactionsUseCase = ObserveAllTransactionsUseCase(transactionRepository),
-        observeActiveCategoriesUseCase = ObserveActiveCategoriesUseCase(categoryRepository)
+        observeActiveCategoriesUseCase = ObserveActiveCategoriesUseCase(categoryRepository),
+        observeAccountBalancesUseCase = ObserveAccountBalancesUseCase(
+            accountRepository = accountRepository,
+            transactionRepository = transactionRepository,
+            openingBalanceRepository = openingBalanceRepository,
+            calculateAccountBalancesUseCase = CalculateAccountBalancesUseCase()
+        )
     )
 
     private fun account(
@@ -297,6 +654,19 @@ class HomeViewModelTest {
         createdAt = BASE_TIME,
         updatedAt = BASE_TIME,
         archivedAt = archivedAt
+    )
+
+    private fun openingBalance(
+        id: String,
+        accountId: String,
+        minorUnits: Long,
+        currency: Currency
+    ) = OpeningBalance(
+        id = id,
+        accountId = accountId,
+        amount = Money(minorUnits, currency),
+        effectiveAt = BASE_TIME,
+        createdAt = BASE_TIME
     )
 
     private fun category(id: String, name: String, type: CategoryType) = Category(
@@ -330,7 +700,7 @@ class HomeViewModelTest {
     private fun expense(
         id: String,
         sourceAccountId: String,
-        categoryId: String,
+        categoryId: String = "cat",
         minorUnits: Long,
         currency: Currency = Currency.EGP,
         note: String? = null,
@@ -384,9 +754,14 @@ class HomeViewModelTest {
     private class FakeAccountRepository : AccountRepository {
         val allAccounts = MutableSharedFlow<List<Account>>(extraBufferCapacity = 4)
         var shouldFailNext = false
+        var allAccountsFlowFactory: ((Int) -> Flow<List<Account>>)? = null
+        var observeAllCalls = 0
 
-        override fun observeAll(): Flow<List<Account>> =
-            if (shouldFailNext) flow { throw IllegalStateException("accounts failure") } else allAccounts
+        override fun observeAll(): Flow<List<Account>> {
+            observeAllCalls++
+            allAccountsFlowFactory?.let { return it(observeAllCalls) }
+            return if (shouldFailNext) flow { throw IllegalStateException("accounts failure") } else allAccounts
+        }
 
         override fun observeActive(): Flow<List<Account>> = emptyFlow()
         override suspend fun getById(id: String): Account? = null
@@ -398,9 +773,12 @@ class HomeViewModelTest {
     private class FakeTransactionRepository : TransactionRepository {
         val allTransactions = MutableSharedFlow<List<Transaction>>(extraBufferCapacity = 4)
         var shouldFailNext = false
+        var observeAllCalls = 0
 
-        override fun observeAll(): Flow<List<Transaction>> =
-            if (shouldFailNext) flow { throw IllegalStateException("transactions failure") } else allTransactions
+        override fun observeAll(): Flow<List<Transaction>> {
+            observeAllCalls++
+            return if (shouldFailNext) flow { throw IllegalStateException("transactions failure") } else allTransactions
+        }
 
         override fun observeForAccount(accountId: String): Flow<List<Transaction>> = emptyFlow()
         override suspend fun getById(id: String): Transaction? = null
@@ -411,13 +789,34 @@ class HomeViewModelTest {
     private class FakeCategoryRepository : CategoryRepository {
         val activeCategories = MutableSharedFlow<List<Category>>(extraBufferCapacity = 4)
         var shouldFailNext = false
+        var observeActiveCalls = 0
 
-        override fun observeActive(): Flow<List<Category>> =
-            if (shouldFailNext) flow { throw IllegalStateException("categories failure") } else activeCategories
+        override fun observeAll(): Flow<List<Category>> = emptyFlow()
+
+        override fun observeActive(): Flow<List<Category>> {
+            observeActiveCalls++
+            return if (shouldFailNext) flow { throw IllegalStateException("categories failure") } else activeCategories
+        }
 
         override suspend fun create(category: Category) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+    }
+
+    private class FakeOpeningBalanceRepository : OpeningBalanceRepository {
+        val allOpeningBalances = MutableSharedFlow<List<OpeningBalance>>(extraBufferCapacity = 4)
+        var allFlowFactory: ((Int) -> Flow<List<OpeningBalance>>)? = null
+        var observeAllCalls = 0
+
+        override fun observeAll(): Flow<List<OpeningBalance>> {
+            observeAllCalls++
+            allFlowFactory?.let { return it(observeAllCalls) }
+            return allOpeningBalances
+        }
+
+        override suspend fun getById(id: String): OpeningBalance? = null
+        override suspend fun getByAccountId(accountId: String): OpeningBalance? = null
+        override suspend fun create(openingBalance: OpeningBalance) = Unit
     }
 
     private companion object {

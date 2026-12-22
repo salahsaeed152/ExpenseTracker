@@ -5,16 +5,24 @@ import java.time.Instant
 
 data class HomeUiState(
     val activeAccounts: List<AccountUiModel> = emptyList(),
+    val currencyTotals: List<HomeCurrencyTotalUiModel> = emptyList(),
     val recentTransactions: List<HomeTransactionItemUiModel> = emptyList(),
     val isLoading: Boolean = true,
     val hasObservedAccounts: Boolean = false,
     val hasObservedTransactions: Boolean = false,
+    val hasObservedBalances: Boolean = false,
     val observationError: HomeObservationError? = null,
-    val categoryLookupUnavailable: Boolean = false
+    val categoryLookupUnavailable: Boolean = false,
+    val balancesUnavailable: Boolean = false
 ) {
     val hasAnyContent: Boolean
         get() = hasObservedAccounts || hasObservedTransactions
 }
+
+data class HomeCurrencyTotalUiModel(
+    val currencyCode: String,
+    val totalDisplay: String
+)
 
 enum class HomeTransactionType {
     INCOME,

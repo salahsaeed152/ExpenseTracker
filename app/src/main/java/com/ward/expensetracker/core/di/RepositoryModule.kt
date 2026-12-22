@@ -1,7 +1,9 @@
 package com.ward.expensetracker.core.di
 
 import com.ward.expensetracker.feature.accounts.data.repository.RoomAccountRepository
+import com.ward.expensetracker.feature.accounts.data.repository.RoomOpeningBalanceRepository
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountRepository
+import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalanceRepository
 import com.ward.expensetracker.feature.categories.data.repository.RoomCategoryRepository
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
 import com.ward.expensetracker.feature.transactions.data.repository.RoomTransactionRepository
@@ -32,4 +34,10 @@ abstract class RepositoryModule {
     abstract fun bindTransactionRepository(
         repository: RoomTransactionRepository
     ): TransactionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOpeningBalanceRepository(
+        repository: RoomOpeningBalanceRepository
+    ): OpeningBalanceRepository
 }

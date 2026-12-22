@@ -33,7 +33,9 @@ import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsV
 import com.ward.expensetracker.feature.home.presentation.ui.HomeScreen
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeViewModel
 import com.ward.expensetracker.feature.transactions.presentation.ui.AddTransactionScreen
+import com.ward.expensetracker.feature.transactions.presentation.ui.TransactionsScreen
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionViewModel
+import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionsViewModel
 
 @Composable
 fun ExpenseTrackerApp(
@@ -129,6 +131,15 @@ fun ExpenseTrackerApp(
                     viewModel = homeViewModel,
                     onAddTransaction = openAddTransaction,
                     onOpenAccounts = { navigateToTopLevel(AppRoutes.ACCOUNTS) },
+                    onOpenTransactions = { navigateToTopLevel(AppRoutes.TRANSACTIONS) },
+                    modifier = tabContentModifier
+                )
+            }
+
+            composable(route = AppRoutes.TRANSACTIONS) {
+                val transactionsViewModel: TransactionsViewModel = hiltViewModel()
+                TransactionsScreen(
+                    viewModel = transactionsViewModel,
                     modifier = tabContentModifier
                 )
             }
@@ -139,11 +150,27 @@ fun ExpenseTrackerApp(
                     AccountsScreen(
                         viewModel = accountsViewModel,
                         onBack = { navController.popBackStack() },
-                        onAccountSelected = {},
+                        onAccountSelected = { accountId ->
+                            navController.navigate("${AppRoutes.ACCOUNT_LEDGER}/$accountId") {
+                                launchSingleTop = true
+                            }
+                        },
                         onAccountActions = {},
                         showBackButton = false
                     )
                 }
+            }
+
+            composable(
+                route = "${AppRoutes.ACCOUNT_LEDGER}/{accountId}",
+                arguments = listOf(androidx.navigation.navArgument("accountId") { type = androidx.navigation.NavType.StringType })
+            ) {
+                val ledgerViewModel: com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountLedgerViewModel = hiltViewModel()
+                com.ward.expensetracker.feature.accounts.presentation.ui.AccountLedgerScreen(
+                    viewModel = ledgerViewModel,
+                    onBack = { navController.popBackStack() },
+                    modifier = tabContentModifier
+                )
             }
 
             composable(route = AppRoutes.ADD_TRANSACTION) {

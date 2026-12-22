@@ -17,6 +17,27 @@ import org.junit.Test
 
 class CategoryUseCasesTest {
     @Test
+    fun observeAllCategoriesDelegatesAndPreservesFlowEmissions() = runBlocking {
+        val first = listOf(category(id = "food"))
+        val archived = category(
+            id = "old",
+            updatedAt = timestamp.plusSeconds(1),
+            archivedAt = timestamp.plusSeconds(1)
+        )
+        val second = listOf(first.single(), archived)
+        val fake = FakeCategoryRepository().apply {
+            allCategoriesFlow = flowOf(first, second)
+        }
+        val useCase = ObserveAllCategoriesUseCase(fake)
+
+        val resultFlow = useCase()
+
+        assertSame(fake.allCategoriesFlow, resultFlow)
+        assertEquals(listOf(first, second), resultFlow.toList())
+        assertEquals(1, fake.observeAllCalls)
+    }
+
+    @Test
     fun observeActiveCategoriesDelegatesAndPreservesFlowEmissions() = runBlocking {
         val first = listOf(category(id = "food"))
         val second = listOf(
@@ -79,6 +100,7 @@ class CategoryUseCasesTest {
             updateFailure = failure
             archiveFailure = failure
             activeCategoriesFlow = flow { throw failure }
+            allCategoriesFlow = flow { throw failure }
         }
 
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
@@ -93,21 +115,29 @@ class CategoryUseCasesTest {
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
             runBlocking { ObserveActiveCategoriesUseCase(fake)().toList() }
         })
+        assertSame(failure, assertThrows(IllegalStateException::class.java) {
+            runBlocking { ObserveAllCategoriesUseCase(fake)().toList() }
+        })
     }
 
     private fun category(
         id: String = "category",
-        type: CategoryType = CategoryType.EXPENSE
+        type: CategoryType = CategoryType.EXPENSE,
+        updatedAt: Instant = timestamp,
+        archivedAt: Instant? = null
     ) = Category(
         id = id,
         name = "Category $id",
         type = type,
         createdAt = timestamp,
-        updatedAt = timestamp
+        updatedAt = updatedAt,
+        archivedAt = archivedAt
     )
 
     private class FakeCategoryRepository : CategoryRepository {
+        var allCategoriesFlow: Flow<List<Category>> = emptyFlow()
         var activeCategoriesFlow: Flow<List<Category>> = emptyFlow()
+        var observeAllCalls = 0
         var observeActiveCalls = 0
         var createCalls = 0
         var updateCalls = 0
@@ -121,6 +151,11 @@ class CategoryUseCasesTest {
         var createFailure: RuntimeException? = null
         var updateFailure: RuntimeException? = null
         var archiveFailure: RuntimeException? = null
+
+        override fun observeAll(): Flow<List<Category>> {
+            observeAllCalls++
+            return allCategoriesFlow
+        }
 
         override fun observeActive(): Flow<List<Category>> {
             observeActiveCalls++

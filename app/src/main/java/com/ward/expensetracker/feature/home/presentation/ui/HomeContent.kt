@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeCurrencyTotalUiModel
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeObservationError
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionAccountLabel
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionItemUiModel
@@ -67,9 +69,11 @@ fun HomeContent(
     uiState: HomeUiState,
     onAddTransaction: () -> Unit,
     onOpenAccounts: () -> Unit,
+    onOpenTransactions: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
     onDismissCategoryWarning: () -> Unit,
+    onDismissBalancesWarning: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val dateFormatter = remember {
@@ -128,7 +132,21 @@ fun HomeContent(
                             HomeErrorBanner(
                                 message = observationErrorText(error),
                                 onRetry = onRetry,
-                                onDismiss = onDismissError
+                                onDismiss = onDismissError,
+                                bannerTestTag = "home_observation_error_banner",
+                                retryTestTag = "home_banner_retry_button"
+                            )
+                        }
+                    }
+
+                    if (uiState.balancesUnavailable) {
+                        item(key = "balances_error") {
+                            HomeErrorBanner(
+                                message = stringResource(R.string.home_error_balances),
+                                onRetry = onRetry,
+                                onDismiss = onDismissBalancesWarning,
+                                bannerTestTag = "home_balances_error_banner",
+                                retryTestTag = "home_balances_retry_button"
                             )
                         }
                     }
@@ -142,9 +160,16 @@ fun HomeContent(
                         }
                     }
 
+                    if (uiState.hasObservedBalances && uiState.currencyTotals.isNotEmpty()) {
+                        item(key = "currency_totals_section") {
+                            CurrencyTotalsSection(totals = uiState.currencyTotals)
+                        }
+                    }
+
                     item(key = "accounts_section") {
                         ActiveAccountsSection(
                             accounts = uiState.activeAccounts,
+                            hasObservedAccounts = uiState.hasObservedAccounts,
                             onOpenAccounts = onOpenAccounts
                         )
                     }
@@ -154,7 +179,8 @@ fun HomeContent(
                             transactions = uiState.recentTransactions,
                             hasObservedTransactions = uiState.hasObservedTransactions,
                             dateFormatter = dateFormatter,
-                            onAddTransaction = onAddTransaction
+                            onAddTransaction = onAddTransaction,
+                            onOpenTransactions = onOpenTransactions
                         )
                     }
                 }
@@ -244,8 +270,81 @@ private fun HomeQuickActions(
 }
 
 @Composable
+private fun CurrencyTotalsSection(
+    totals: List<HomeCurrencyTotalUiModel>
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_currency_totals_section"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = stringResource(R.string.home_balances_section_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = stringResource(R.string.home_balances_includes_archived),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                totals.forEachIndexed { index, total ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("home_currency_total_${total.currencyCode}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = total.currencyCode,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = total.totalDisplay,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                    if (index < totals.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActiveAccountsSection(
     accounts: List<AccountUiModel>,
+    hasObservedAccounts: Boolean,
     onOpenAccounts: () -> Unit
 ) {
     Column(
@@ -287,6 +386,10 @@ private fun ActiveAccountsSection(
             ) {
                 Text(text = stringResource(R.string.home_accounts_see_all))
             }
+        }
+
+        if (!hasObservedAccounts) {
+            return@Column
         }
 
         if (accounts.isEmpty()) {
@@ -379,6 +482,17 @@ private fun HomeAccountCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            account.currentBalanceDisplay?.let { balanceDisplay ->
+                Text(
+                    text = balanceDisplay,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("home_account_balance_${account.id}")
+                )
+            }
         }
     }
 }
@@ -388,18 +502,33 @@ private fun RecentTransactionsSection(
     transactions: List<HomeTransactionItemUiModel>,
     hasObservedTransactions: Boolean,
     dateFormatter: DateTimeFormatter,
-    onAddTransaction: () -> Unit
+    onAddTransaction: () -> Unit,
+    onOpenTransactions: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = stringResource(R.string.home_recent_transactions_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.home_recent_transactions_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = onOpenTransactions,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("home_transactions_see_all")
+            ) {
+                Text(text = stringResource(R.string.home_transactions_see_all))
+            }
+        }
 
         if (!hasObservedTransactions) {
             return@Column
@@ -653,10 +782,14 @@ private fun HomeFullErrorState(
 private fun HomeErrorBanner(
     message: String,
     onRetry: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    bannerTestTag: String,
+    retryTestTag: String
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(bannerTestTag),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer
@@ -678,7 +811,7 @@ private fun HomeErrorBanner(
             )
             TextButton(
                 onClick = onRetry,
-                modifier = Modifier.testTag("home_banner_retry_button")
+                modifier = Modifier.testTag(retryTestTag)
             ) {
                 Text(text = stringResource(R.string.home_action_retry))
             }

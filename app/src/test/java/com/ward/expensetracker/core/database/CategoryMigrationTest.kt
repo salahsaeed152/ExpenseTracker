@@ -35,7 +35,7 @@ class CategoryMigrationTest {
 
         val database = Room.databaseBuilder<ExpenseTrackerDatabase>(context, databaseName)
             .setDriver(AndroidSQLiteDriver())
-            .addMigrations(Migration1To2, Migration2To3, Migration3To4)
+            .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
             .build()
         try {
             val expectedCash = AccountEntity(
