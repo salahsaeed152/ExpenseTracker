@@ -108,7 +108,9 @@ internal fun Transaction.toUiModel(): TransactionUiModel = when (this) {
     )
 }
 
-private fun Money.toUiModel() = MoneyUiModel(minorUnits = minorUnits, currency = currency)
+internal fun Money.toMoneyUiModel() = MoneyUiModel(minorUnits = minorUnits, currency = currency)
+
+private fun Money.toUiModel() = toMoneyUiModel()
 
 private fun ReportingRateSnapshot.toUiModel() = ReportingRateUiModel(
     currency = currency,

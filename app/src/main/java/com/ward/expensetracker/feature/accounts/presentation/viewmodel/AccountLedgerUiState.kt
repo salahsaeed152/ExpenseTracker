@@ -5,6 +5,7 @@ import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerEntryUiModel
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerFilter
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountOpeningBalanceSummaryUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionOperation
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionsMutationError
 
@@ -29,7 +30,8 @@ data class AccountLedgerUiState(
     val accountsObservationError: AccountLedgerObservationError? = null,
     val openingBalancesObservationError: AccountLedgerObservationError? = null,
     val categoriesObservationError: AccountLedgerObservationError? = null,
-    val mutationError: TransactionsMutationError? = null
+    val mutationError: TransactionsMutationError? = null,
+    val currentBalance: MoneyUiModel? = null
 )
 
 sealed interface AccountLedgerObservationError {

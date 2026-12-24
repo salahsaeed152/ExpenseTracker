@@ -33,6 +33,7 @@ import com.ward.expensetracker.feature.settings.domain.model.AppPreferences
 import com.ward.expensetracker.feature.settings.domain.model.AppThemeMode
 import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionRepository
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
@@ -101,6 +102,8 @@ class AccountsViewModelTest {
             assertEquals(false, viewModel.uiState.value.hasObservedOpeningBalances)
             assertEquals(true, viewModel.uiState.value.isLoading)
             assertNull(viewModel.uiState.value.accounts.single().currentBalanceDisplay)
+            assertNull(viewModel.uiState.value.accounts.single().currentBalance)
+            assertNull(viewModel.uiState.value.accounts.single().openingBalance)
 
             emitAllBalancesStreams(
                 allAccounts = listOf(account(), account("usd", Currency.USD)),
@@ -116,9 +119,18 @@ class AccountsViewModelTest {
             assertEquals(listOf("cash", "usd"), viewModel.uiState.value.accounts.map { it.id })
             assertEquals("USD", viewModel.uiState.value.accounts.last().currencyCode)
             assertEquals("0.00 EGP", viewModel.uiState.value.accounts.first().currentBalanceDisplay)
+            assertEquals(
+                MoneyUiModel(0L, Currency.EGP),
+                viewModel.uiState.value.accounts.first().currentBalance
+            )
             assertEquals("0.00 USD", viewModel.uiState.value.accounts.last().currentBalanceDisplay)
+            assertEquals(
+                MoneyUiModel(0L, Currency.USD),
+                viewModel.uiState.value.accounts.last().currentBalance
+            )
             assertFalse(viewModel.uiState.value.accounts.first().hasOpeningBalance)
             assertNull(viewModel.uiState.value.accounts.first().openingBalanceDisplay)
+            assertNull(viewModel.uiState.value.accounts.first().openingBalance)
         }
 
     @Test
@@ -155,24 +167,34 @@ class AccountsViewModelTest {
 
             val byId = viewModel.uiState.value.accounts.associateBy(AccountUiModel::id)
             assertEquals("1,250.50 EGP", byId.getValue("cash").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(125_050L, Currency.EGP), byId.getValue("cash").currentBalance)
             assertTrue(byId.getValue("cash").hasOpeningBalance)
             assertEquals("1,000.00 EGP", byId.getValue("cash").openingBalanceDisplay)
+            assertEquals(MoneyUiModel(100_000L, Currency.EGP), byId.getValue("cash").openingBalance)
 
             assertEquals("-250.00 USD", byId.getValue("usd").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(-25_000L, Currency.USD), byId.getValue("usd").currentBalance)
             assertTrue(byId.getValue("usd").hasOpeningBalance)
             assertEquals("-250.00 USD", byId.getValue("usd").openingBalanceDisplay)
+            assertEquals(MoneyUiModel(-25_000L, Currency.USD), byId.getValue("usd").openingBalance)
 
             assertEquals("-50.00 SAR", byId.getValue("sar").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(-5_000L, Currency.SAR), byId.getValue("sar").currentBalance)
             assertTrue(byId.getValue("sar").hasOpeningBalance)
             assertEquals("0.00 SAR", byId.getValue("sar").openingBalanceDisplay)
+            assertEquals(MoneyUiModel(0L, Currency.SAR), byId.getValue("sar").openingBalance)
 
             assertEquals("0.00 EGP", byId.getValue("bank").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(0L, Currency.EGP), byId.getValue("bank").currentBalance)
             assertFalse(byId.getValue("bank").hasOpeningBalance)
             assertNull(byId.getValue("bank").openingBalanceDisplay)
+            assertNull(byId.getValue("bank").openingBalance)
 
             assertNull(byId.getValue("missing").currentBalanceDisplay)
+            assertNull(byId.getValue("missing").currentBalance)
             assertFalse(byId.getValue("missing").hasOpeningBalance)
             assertNull(byId.getValue("missing").openingBalanceDisplay)
+            assertNull(byId.getValue("missing").openingBalance)
         }
 
     @Test
@@ -187,8 +209,10 @@ class AccountsViewModelTest {
 
         var item = viewModel.uiState.value.accounts.single()
         assertEquals("0.00 EGP", item.currentBalanceDisplay)
+        assertEquals(MoneyUiModel(0L, Currency.EGP), item.currentBalance)
         assertFalse(item.hasOpeningBalance)
         assertNull(item.openingBalanceDisplay)
+        assertNull(item.openingBalance)
 
         val ob = openingBalance("ob-cash", "cash", 50_000L, Currency.EGP)
         openingBalanceRepository.openingBalances.emit(listOf(ob))
@@ -196,8 +220,10 @@ class AccountsViewModelTest {
 
         item = viewModel.uiState.value.accounts.single()
         assertEquals("500.00 EGP", item.currentBalanceDisplay)
+        assertEquals(MoneyUiModel(50_000L, Currency.EGP), item.currentBalance)
         assertTrue(item.hasOpeningBalance)
         assertEquals("500.00 EGP", item.openingBalanceDisplay)
+        assertEquals(MoneyUiModel(50_000L, Currency.EGP), item.openingBalance)
 
         transactionRepository.allTransactions.emit(
             listOf(income("inc-1", "cash", 12_500L, Currency.EGP))
@@ -206,8 +232,10 @@ class AccountsViewModelTest {
 
         item = viewModel.uiState.value.accounts.single()
         assertEquals("625.00 EGP", item.currentBalanceDisplay)
+        assertEquals(MoneyUiModel(62_500L, Currency.EGP), item.currentBalance)
         assertTrue(item.hasOpeningBalance)
         assertEquals("500.00 EGP", item.openingBalanceDisplay)
+        assertEquals(MoneyUiModel(50_000L, Currency.EGP), item.openingBalance)
     }
 
     @Test

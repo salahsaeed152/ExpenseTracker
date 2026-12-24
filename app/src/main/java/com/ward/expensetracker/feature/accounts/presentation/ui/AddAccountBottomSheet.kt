@@ -41,8 +41,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.localizedNameWithCode
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsMutationError
@@ -145,14 +147,20 @@ fun AddAccountBottomSheet(
 
             SelectionMenu(
                 label = stringResource(R.string.accounts_field_currency_label),
-                selectedLabel = ltrIsolate(selectedCurrency.name),
+                selectedLabel = selectedCurrency.localizedNameWithCode(),
                 expanded = currencyMenuExpanded,
                 onExpandedChange = { currencyMenuExpanded = it },
                 contentDescription = stringResource(R.string.accounts_field_currency_cd)
             ) {
                 Currency.entries.forEach { currency ->
                     DropdownMenuItem(
-                        text = { Text(ltrIsolate(currency.name)) },
+                        text = {
+                            Text(
+                                text = currency.localizedNameWithCode(),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         onClick = {
                             selectedCurrency = currency
                             currencyMenuExpanded = false
@@ -223,7 +231,14 @@ private fun SelectionMenu(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(selectedLabel)
+                    Text(
+                        text = selectedLabel,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text("▾", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

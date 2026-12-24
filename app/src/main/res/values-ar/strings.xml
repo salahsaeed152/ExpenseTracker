@@ -16,9 +16,9 @@
         <item quantity="zero">لا حسابات نشطة</item>
         <item quantity="one">حساب نشط واحد</item>
         <item quantity="two">حسابان نشطان</item>
-        <item quantity="few">%1$d حسابات نشطة</item>
-        <item quantity="many">%1$d حسابًا نشطًا</item>
-        <item quantity="other">%1$d حساب نشط</item>
+        <item quantity="few">%1$s حسابات نشطة</item>
+        <item quantity="many">%1$s حسابًا نشطًا</item>
+        <item quantity="other">%1$s حساب نشط</item>
     </plurals>
     <string name="home_accounts_empty_title">لا توجد حسابات نشطة بعد</string>
     <string name="home_accounts_empty_message">أضف حسابًا لبدء تسجيل المعاملات.</string>
@@ -313,4 +313,21 @@
     <string name="settings_about_version_unavailable">غير متاح</string>
     <string name="settings_error_save_failed">تعذر حفظ الإعداد. حاول مرة أخرى.</string>
     <string name="settings_error_load">تعذر تحميل الإعدادات. يُرجى المحاولة مرة أخرى.</string>
+
+    <string name="category_expense_food">الطعام والمطاعم</string>
+    <string name="category_expense_groceries">البقالة</string>
+    <string name="category_expense_transport">المواصلات</string>
+    <string name="category_expense_bills">الفواتير والخدمات</string>
+    <string name="category_expense_health">الصحة</string>
+    <string name="category_expense_shopping">التسوق</string>
+    <string name="category_expense_fees">الرسوم والمصاريف</string>
+    <string name="category_expense_other">أخرى</string>
+    <string name="category_income_salary">الراتب</string>
+    <string name="category_income_freelance">العمل الحر</string>
+    <string name="category_income_other">أخرى</string>
+
+    <string name="currency_egp_name">الجنيه المصري</string>
+    <string name="currency_sar_name">الريال السعودي</string>
+    <string name="currency_usd_name">الدولار الأمريكي</string>
+    <string name="currency_name_with_code">%1$s (%2$s)</string>
 </resources>

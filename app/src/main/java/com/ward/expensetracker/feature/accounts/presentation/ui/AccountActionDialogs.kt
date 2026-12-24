@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.localizedNameWithCode
 import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.model.OpeningBalanceAmountError
@@ -219,11 +220,13 @@ fun SetOpeningBalanceDialog(
         title = { Text(stringResource(R.string.opening_balance_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val currencyLabel = accountCurrency?.localizedNameWithCode()
+                    ?: ltrIsolate(account.currencyCode)
                 Text(
                     text = stringResource(
                         R.string.opening_balance_dialog_subtitle,
                         account.name,
-                        account.currencyCode
+                        currencyLabel
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

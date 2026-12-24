@@ -1,6 +1,7 @@
 package com.ward.expensetracker.feature.home.presentation.viewmodel
 
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 import java.time.Instant
 
 data class HomeUiState(
@@ -21,7 +22,8 @@ data class HomeUiState(
 
 data class HomeCurrencyTotalUiModel(
     val currencyCode: String,
-    val totalDisplay: String
+    val totalDisplay: String,
+    val total: MoneyUiModel? = null
 )
 
 enum class HomeTransactionType {
@@ -55,7 +57,11 @@ data class HomeTransactionItemUiModel(
     val amountDisplay: String,
     val secondaryAmountDisplay: String? = null,
     val note: String?,
-    val occurredAt: Instant
+    val occurredAt: Instant,
+    val categoryId: String? = null,
+    val primaryMoney: MoneyUiModel? = null,
+    val primaryPrefix: String = "",
+    val secondaryMoney: MoneyUiModel? = null
 )
 
 enum class HomeObservationError {

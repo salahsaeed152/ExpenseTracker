@@ -23,7 +23,9 @@ import com.ward.expensetracker.feature.transactions.domain.repository.Transactio
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionNotFoundException
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
 import com.ward.expensetracker.feature.transactions.domain.usecase.VoidTransactionUseCase
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryTypeFilter
+import com.ward.expensetracker.feature.transactions.presentation.model.toMoneyUiModel
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionOperation
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionsMutationError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -403,6 +405,7 @@ class AccountLedgerViewModel @Inject constructor(
                     isArchived = false,
                     isAccountMissing = isAccountMissing,
                     currentBalanceDisplay = null,
+                    currentBalance = null,
                     openingBalanceSummary = null,
                     entries = if (isAccountMissing) emptyList() else current.entries,
                     filter = currentFilter,
@@ -423,6 +426,7 @@ class AccountLedgerViewModel @Inject constructor(
         val categoriesById = categoriesState.rawValue.associateBy(Category::id)
         val committedEntries: List<AccountLedgerEntryUiModel>?
         val committedBalanceDisplay: String?
+        val committedBalance: MoneyUiModel?
         val committedOpeningBalanceSummary: AccountOpeningBalanceSummaryUiModel?
 
         if (allRequiredStreamsReady()) {
@@ -448,7 +452,7 @@ class AccountLedgerViewModel @Inject constructor(
             }
 
             var candidateCalculationError: AccountLedgerObservationError? = null
-            val candidateBalanceDisplay = if (candidateMappingError == null) {
+            val candidateBalanceMoney = if (candidateMappingError == null) {
                 try {
                     val snapshot = calculateAccountBalancesUseCase(
                         accounts = candidateAccounts,
@@ -457,7 +461,6 @@ class AccountLedgerViewModel @Inject constructor(
                     )
                     snapshot.balancesByAccountId[account.id]
                         ?.takeIf { it.currency == account.currency }
-                        ?.let(MoneyFormatter::format)
                 } catch (_: InconsistentTransferFeeException) {
                     candidateCalculationError = AccountLedgerObservationError.InconsistentTransferFee
                     null
@@ -468,6 +471,7 @@ class AccountLedgerViewModel @Inject constructor(
             } else {
                 null
             }
+            val candidateBalanceDisplay = candidateBalanceMoney?.let(MoneyFormatter::format)
 
             val validationFailed = candidateMappingError != null || candidateCalculationError != null
             mappingError = candidateMappingError
@@ -477,6 +481,7 @@ class AccountLedgerViewModel @Inject constructor(
             if (validationFailed) {
                 committedEntries = null
                 committedBalanceDisplay = null
+                committedBalance = null
                 committedOpeningBalanceSummary = null
             } else {
                 transactionsObserved = true
@@ -487,6 +492,7 @@ class AccountLedgerViewModel @Inject constructor(
                 )
                 committedEntries = candidateEntries
                 committedBalanceDisplay = candidateBalanceDisplay
+                committedBalance = candidateBalanceMoney?.toMoneyUiModel()
                 committedOpeningBalanceSummary = candidateOpeningBalance?.let(
                     AccountLedgerMapper::mapOpeningBalanceSummary
                 )
@@ -507,6 +513,7 @@ class AccountLedgerViewModel @Inject constructor(
                 categoriesObserved = categoriesState.everObserved
             )
             committedBalanceDisplay = null
+            committedBalance = null
             committedOpeningBalanceSummary = null
         } else if (accountsState.isReady && transactionsState.isReady) {
             // Initial partial observation before opening balances supply a complete candidate:
@@ -558,6 +565,7 @@ class AccountLedgerViewModel @Inject constructor(
                 committedEntries = candidateEntries
             }
             committedBalanceDisplay = null
+            committedBalance = null
             committedOpeningBalanceSummary = null
         } else {
             mappingError = null
@@ -565,6 +573,7 @@ class AccountLedgerViewModel @Inject constructor(
             hasPendingValidationError = false
             committedEntries = null
             committedBalanceDisplay = null
+            committedBalance = null
             committedOpeningBalanceSummary = null
         }
 
@@ -579,6 +588,7 @@ class AccountLedgerViewModel @Inject constructor(
                 isArchived = account.archivedAt != null,
                 isAccountMissing = false,
                 currentBalanceDisplay = committedBalanceDisplay,
+                currentBalance = committedBalance,
                 openingBalanceSummary = committedOpeningBalanceSummary,
                 entries = committedEntries ?: current.entries,
                 filter = currentFilter,

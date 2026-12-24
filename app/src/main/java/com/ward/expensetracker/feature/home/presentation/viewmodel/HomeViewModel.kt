@@ -16,6 +16,7 @@ import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccount
 import com.ward.expensetracker.feature.accounts.presentation.model.toUiModel
 import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
+import com.ward.expensetracker.feature.transactions.presentation.model.toMoneyUiModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -188,17 +189,19 @@ class HomeViewModel @Inject constructor(
         val activeAccounts = allAccounts
             .filter { it.archivedAt == null }
             .map { account ->
-                val currentBalanceDisplay = if (balancesObserved) {
+                val currentBalanceMoney = if (balancesObserved) {
                     balancesByAccountId[account.id]
                         ?.takeIf { it.currency == account.currency }
-                        ?.let(MoneyFormatter::format)
                 } else {
                     null
                 }
+                val currentBalanceDisplay = currentBalanceMoney?.let(MoneyFormatter::format)
                 account.toUiModel(
                     currentBalanceDisplay = currentBalanceDisplay,
                     hasOpeningBalance = false,
-                    openingBalanceDisplay = null
+                    openingBalanceDisplay = null,
+                    currentBalance = currentBalanceMoney?.toMoneyUiModel(),
+                    openingBalance = null
                 )
             }
 
@@ -206,7 +209,8 @@ class HomeViewModel @Inject constructor(
             totalsByCurrency.entries.map { (currency, total) ->
                 HomeCurrencyTotalUiModel(
                     currencyCode = currency.code,
-                    totalDisplay = MoneyFormatter.format(total)
+                    totalDisplay = MoneyFormatter.format(total),
+                    total = total.toMoneyUiModel()
                 )
             }
         } else {
@@ -280,7 +284,11 @@ class HomeViewModel @Inject constructor(
                 ),
                 amountDisplay = formatMoney(amount, prefix = "+"),
                 note = note?.trim()?.takeIf(String::isNotEmpty),
-                occurredAt = occurredAt
+                occurredAt = occurredAt,
+                categoryId = categoryId,
+                primaryMoney = amount.toMoneyUiModel(),
+                primaryPrefix = "+",
+                secondaryMoney = null
             )
         }
 
@@ -301,7 +309,11 @@ class HomeViewModel @Inject constructor(
                 ),
                 amountDisplay = formatMoney(amount, prefix = "-"),
                 note = note?.trim()?.takeIf(String::isNotEmpty),
-                occurredAt = occurredAt
+                occurredAt = occurredAt,
+                categoryId = categoryId,
+                primaryMoney = amount.toMoneyUiModel(),
+                primaryPrefix = "-",
+                secondaryMoney = null
             )
         }
 
@@ -322,7 +334,14 @@ class HomeViewModel @Inject constructor(
                     null
                 },
                 note = note?.trim()?.takeIf(String::isNotEmpty),
-                occurredAt = occurredAt
+                occurredAt = occurredAt,
+                primaryMoney = sentAmount.toMoneyUiModel(),
+                primaryPrefix = "",
+                secondaryMoney = if (isCrossCurrency) {
+                    receivedAmount.toMoneyUiModel()
+                } else {
+                    null
+                }
             )
         }
     }

@@ -52,7 +52,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.text.BidiFormatter
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.MoneyFormatter
+import com.ward.expensetracker.core.presentation.formatWholeNumber
+import com.ward.expensetracker.core.presentation.localizedDateFormatter
+import com.ward.expensetracker.core.presentation.ltrIsolate
+import com.ward.expensetracker.core.presentation.resolveCategoryName
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeCurrencyTotalUiModel
@@ -67,6 +73,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 fun HomeContent(
@@ -85,9 +92,11 @@ fun HomeContent(
     val zoneId = ZoneId.systemDefault()
 
     val dateFormatter = remember(locale, zoneId) {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-            .withLocale(locale)
-            .withZone(zoneId)
+        localizedDateFormatter(
+            locale = locale,
+            zoneId = zoneId,
+            style = FormatStyle.LONG
+        )
     }
 
     Scaffold(
@@ -171,7 +180,10 @@ fun HomeContent(
 
                     if (uiState.hasObservedBalances && uiState.currencyTotals.isNotEmpty()) {
                         item(key = "currency_totals_section") {
-                            CurrencyTotalsSection(totals = uiState.currencyTotals)
+                            CurrencyTotalsSection(
+                                totals = uiState.currencyTotals,
+                                locale = locale
+                            )
                         }
                     }
 
@@ -179,6 +191,7 @@ fun HomeContent(
                         ActiveAccountsSection(
                             accounts = uiState.activeAccounts,
                             hasObservedAccounts = uiState.hasObservedAccounts,
+                            locale = locale,
                             onOpenAccounts = onOpenAccounts
                         )
                     }
@@ -188,6 +201,7 @@ fun HomeContent(
                             transactions = uiState.recentTransactions,
                             hasObservedTransactions = uiState.hasObservedTransactions,
                             dateFormatter = dateFormatter,
+                            locale = locale,
                             onAddTransaction = onAddTransaction,
                             onOpenTransactions = onOpenTransactions
                         )
@@ -299,7 +313,8 @@ private fun HomeQuickActions(
 
 @Composable
 private fun CurrencyTotalsSection(
-    totals: List<HomeCurrencyTotalUiModel>
+    totals: List<HomeCurrencyTotalUiModel>,
+    locale: Locale
 ) {
     Column(
         modifier = Modifier
@@ -329,6 +344,15 @@ private fun CurrencyTotalsSection(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 totals.forEachIndexed { index, total ->
+                    val formattedTotal = remember(total.total, total.totalDisplay, locale) {
+                        total.total?.let { money ->
+                            MoneyFormatter.format(
+                                minorUnits = money.minorUnits,
+                                currency = money.currency,
+                                locale = locale
+                            )
+                        } ?: total.totalDisplay
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -342,7 +366,7 @@ private fun CurrencyTotalsSection(
                             color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Text(
-                                text = total.currencyCode,
+                                text = ltrIsolate(total.currencyCode),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -350,7 +374,7 @@ private fun CurrencyTotalsSection(
                             )
                         }
                         Text(
-                            text = total.totalDisplay,
+                            text = ltrIsolate(formattedTotal),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -373,6 +397,7 @@ private fun CurrencyTotalsSection(
 private fun ActiveAccountsSection(
     accounts: List<AccountUiModel>,
     hasObservedAccounts: Boolean,
+    locale: Locale,
     onOpenAccounts: () -> Unit
 ) {
     Column(
@@ -391,6 +416,9 @@ private fun ActiveAccountsSection(
                 modifier = Modifier.weight(1f)
             )
             if (accounts.isNotEmpty()) {
+                val formattedCount = remember(accounts.size, locale) {
+                    formatWholeNumber(accounts.size, locale)
+                }
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.primaryContainer
@@ -399,7 +427,7 @@ private fun ActiveAccountsSection(
                         text = pluralStringResource(
                             R.plurals.home_active_accounts_count,
                             accounts.size,
-                            accounts.size
+                            formattedCount
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -436,6 +464,7 @@ private fun ActiveAccountsSection(
                 items(items = accounts, key = AccountUiModel::id) { account ->
                     HomeAccountCard(
                         account = account,
+                        locale = locale,
                         onClick = onOpenAccounts
                     )
                 }
@@ -447,6 +476,7 @@ private fun ActiveAccountsSection(
 @Composable
 private fun HomeAccountCard(
     account: AccountUiModel,
+    locale: Locale,
     onClick: () -> Unit
 ) {
     Surface(
@@ -485,7 +515,7 @@ private fun HomeAccountCard(
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Text(
-                        text = account.currencyCode,
+                        text = ltrIsolate(account.currencyCode),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -510,9 +540,22 @@ private fun HomeAccountCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            account.currentBalanceDisplay?.let { balanceDisplay ->
+            val formattedBalance = remember(
+                account.currentBalance,
+                account.currentBalanceDisplay,
+                locale
+            ) {
+                account.currentBalance?.let { money ->
+                    MoneyFormatter.format(
+                        minorUnits = money.minorUnits,
+                        currency = money.currency,
+                        locale = locale
+                    )
+                } ?: account.currentBalanceDisplay
+            }
+            formattedBalance?.let { balanceDisplay ->
                 Text(
-                    text = balanceDisplay,
+                    text = ltrIsolate(balanceDisplay),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -530,6 +573,7 @@ private fun RecentTransactionsSection(
     transactions: List<HomeTransactionItemUiModel>,
     hasObservedTransactions: Boolean,
     dateFormatter: DateTimeFormatter,
+    locale: Locale,
     onAddTransaction: () -> Unit,
     onOpenTransactions: () -> Unit
 ) {
@@ -581,7 +625,8 @@ private fun RecentTransactionsSection(
                     transactions.forEachIndexed { index, transaction ->
                         RecentTransactionRow(
                             transaction = transaction,
-                            dateText = formatDate(transaction.occurredAt, dateFormatter)
+                            dateText = formatDate(transaction.occurredAt, dateFormatter),
+                            locale = locale
                         )
                         if (index < transactions.lastIndex) {
                             HorizontalDivider(
@@ -599,7 +644,8 @@ private fun RecentTransactionsSection(
 @Composable
 private fun RecentTransactionRow(
     transaction: HomeTransactionItemUiModel,
-    dateText: String
+    dateText: String,
+    locale: Locale
 ) {
     val (iconRes, iconContainerColor, iconTintColor, amountColor) = when (transaction.type) {
         HomeTransactionType.INCOME -> QuadStyle(
@@ -625,7 +671,8 @@ private fun RecentTransactionRow(
     }
 
     val titleText = when (val title = transaction.title) {
-        is HomeTransactionTitle.Resolved -> title.text
+        is HomeTransactionTitle.Resolved ->
+            resolveCategoryName(transaction.categoryId, title.text)
         HomeTransactionTitle.IncomeDefault -> stringResource(R.string.home_transaction_type_income)
         HomeTransactionTitle.ExpenseDefault -> stringResource(R.string.home_transaction_type_expense)
         HomeTransactionTitle.TransferDefault -> stringResource(R.string.home_transaction_type_transfer)
@@ -637,9 +684,10 @@ private fun RecentTransactionRow(
     val accountText = when (val label = transaction.accountLabel) {
         is HomeTransactionAccountLabel.Single -> label.accountName.ifBlank { unknownAccount }
         is HomeTransactionAccountLabel.Transfer -> {
-            val source = label.sourceAccountName.ifBlank { unknownAccount }
-            val destination = label.destinationAccountName.ifBlank { unknownAccount }
-            "$source → $destination"
+            val bidi = BidiFormatter.getInstance()
+            val source = bidi.unicodeWrap(label.sourceAccountName.ifBlank { unknownAccount })
+            val destination = bidi.unicodeWrap(label.destinationAccountName.ifBlank { unknownAccount })
+            stringResource(R.string.transactions_transfer_route, source, destination)
         }
     }
 
@@ -702,17 +750,49 @@ private fun RecentTransactionRow(
             }
         }
 
+        val primaryAmountText = remember(
+            transaction.primaryMoney,
+            transaction.primaryPrefix,
+            transaction.amountDisplay,
+            locale
+        ) {
+            transaction.primaryMoney?.let { money ->
+                MoneyFormatter.format(
+                    minorUnits = money.minorUnits,
+                    currency = money.currency,
+                    locale = locale,
+                    prefix = transaction.primaryPrefix
+                )
+            } ?: transaction.amountDisplay
+        }
+        val secondaryAmountText = remember(
+            transaction.secondaryMoney,
+            transaction.secondaryAmountDisplay,
+            locale
+        ) {
+            transaction.secondaryMoney?.let { money ->
+                MoneyFormatter.format(
+                    minorUnits = money.minorUnits,
+                    currency = money.currency,
+                    locale = locale
+                )
+            } ?: transaction.secondaryAmountDisplay
+        }
+
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = transaction.amountDisplay,
+                text = ltrIsolate(primaryAmountText),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = amountColor,
                 maxLines = 1
             )
-            transaction.secondaryAmountDisplay?.let { received ->
+            secondaryAmountText?.let { received ->
                 Text(
-                    text = "→ $received",
+                    text = stringResource(
+                        R.string.transactions_transfer_secondary_amount,
+                        ltrIsolate(received)
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

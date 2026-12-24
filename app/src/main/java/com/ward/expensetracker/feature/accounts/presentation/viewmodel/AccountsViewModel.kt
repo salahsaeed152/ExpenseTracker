@@ -28,6 +28,7 @@ import com.ward.expensetracker.feature.accounts.presentation.model.OpeningBalanc
 import com.ward.expensetracker.feature.accounts.presentation.model.OpeningBalanceFormMapper
 import com.ward.expensetracker.feature.accounts.presentation.model.toUiModel
 import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
+import com.ward.expensetracker.feature.transactions.presentation.model.toMoneyUiModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.util.UUID
@@ -342,27 +343,29 @@ class AccountsViewModel @Inject constructor(
 
     private fun rebuildUiState() {
         val accountItems = activeAccounts.map { account ->
-            val currentBalanceDisplay = if (balancesObserved) {
+            val currentBalanceMoney = if (balancesObserved) {
                 balancesByAccountId[account.id]
                     ?.takeIf { it.currency == account.currency }
-                    ?.let(MoneyFormatter::format)
             } else {
                 null
             }
+            val currentBalanceDisplay = currentBalanceMoney?.let(MoneyFormatter::format)
             val openingBalance = if (openingBalancesObserved) {
                 openingBalancesByAccountId[account.id]
             } else {
                 null
             }
-            val openingBalanceDisplay = openingBalance
+            val openingBalanceMoney = openingBalance
                 ?.amount
                 ?.takeIf { it.currency == account.currency }
-                ?.let(MoneyFormatter::format)
+            val openingBalanceDisplay = openingBalanceMoney?.let(MoneyFormatter::format)
 
             account.toUiModel(
                 currentBalanceDisplay = currentBalanceDisplay,
                 hasOpeningBalance = openingBalance != null,
-                openingBalanceDisplay = openingBalanceDisplay
+                openingBalanceDisplay = openingBalanceDisplay,
+                currentBalance = currentBalanceMoney?.toMoneyUiModel(),
+                openingBalance = openingBalanceMoney?.toMoneyUiModel()
             )
         }
 

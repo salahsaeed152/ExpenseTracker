@@ -2,6 +2,7 @@ package com.ward.expensetracker.feature.accounts.presentation.model
 
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.AccountType
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 
 data class AccountUiModel(
     val id: String,
@@ -10,7 +11,9 @@ data class AccountUiModel(
     val currencyCode: String,
     val currentBalanceDisplay: String? = null,
     val hasOpeningBalance: Boolean = false,
-    val openingBalanceDisplay: String? = null
+    val openingBalanceDisplay: String? = null,
+    val currentBalance: MoneyUiModel? = null,
+    val openingBalance: MoneyUiModel? = null
 )
 
 internal fun Account.toUiModel() = AccountUiModel(
@@ -23,7 +26,9 @@ internal fun Account.toUiModel() = AccountUiModel(
 internal fun Account.toUiModel(
     currentBalanceDisplay: String?,
     hasOpeningBalance: Boolean,
-    openingBalanceDisplay: String?
+    openingBalanceDisplay: String?,
+    currentBalance: MoneyUiModel? = null,
+    openingBalance: MoneyUiModel? = null
 ) = AccountUiModel(
     id = id,
     name = name,
@@ -31,5 +36,7 @@ internal fun Account.toUiModel(
     currencyCode = currency.code,
     currentBalanceDisplay = currentBalanceDisplay,
     hasOpeningBalance = hasOpeningBalance,
-    openingBalanceDisplay = openingBalanceDisplay
+    openingBalanceDisplay = openingBalanceDisplay,
+    currentBalance = currentBalance,
+    openingBalance = openingBalance
 )

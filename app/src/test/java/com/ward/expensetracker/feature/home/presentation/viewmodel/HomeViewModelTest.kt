@@ -18,10 +18,12 @@ import com.ward.expensetracker.domain.usecase.ObserveAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountRepository
 import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalanceRepository
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase
+import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
 import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionRepository
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 import java.math.BigDecimal
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -124,6 +126,9 @@ class HomeViewModelTest {
         assertEquals(HomeTransactionTitle.IncomeDefault, item.title)
         assertEquals(HomeTransactionAccountLabel.Single("Old Bank"), item.accountLabel)
         assertEquals("+1,250.50 EGP", item.amountDisplay)
+        assertEquals(MoneyUiModel(125_050L, Currency.EGP), item.primaryMoney)
+        assertEquals("+", item.primaryPrefix)
+        assertNull(item.secondaryMoney)
     }
 
     @Test
@@ -241,14 +246,68 @@ class HomeViewModelTest {
         )
         assertEquals("100.00 USD", trItem.amountDisplay)
         assertEquals("5,000.00 EGP", trItem.secondaryAmountDisplay)
+        assertEquals(MoneyUiModel(10_000L, Currency.USD), trItem.primaryMoney)
+        assertEquals("", trItem.primaryPrefix)
+        assertEquals(MoneyUiModel(500_000L, Currency.EGP), trItem.secondaryMoney)
 
         val feeItem = recent[1]
         assertEquals(HomeTransactionTitle.TransferFee, feeItem.title)
         assertEquals("-2.50 USD", feeItem.amountDisplay)
+        assertEquals(MoneyUiModel(250L, Currency.USD), feeItem.primaryMoney)
+        assertEquals("-", feeItem.primaryPrefix)
+        assertNull(feeItem.secondaryMoney)
 
         val missingCatItem = recent[2]
         assertEquals(HomeTransactionTitle.UnavailableCategory, missingCatItem.title)
         assertEquals("Coffee", missingCatItem.note)
+        assertEquals("archived-cat", missingCatItem.categoryId)
+        assertEquals(MoneyUiModel(1_000L, Currency.EGP), missingCatItem.primaryMoney)
+        assertEquals("-", missingCatItem.primaryPrefix)
+        assertNull(missingCatItem.secondaryMoney)
+    }
+
+    @Test
+    fun propagatesCategoryIdOnIncomeAndExpenseWithoutChangingResolvedTitle() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        runCurrent()
+
+        val cash = account(id = "cash", name = "Cash")
+        val starterFood = category(id = "seed-expense-food", name = "Food & Dining", type = CategoryType.EXPENSE)
+        val customSalary = category(id = "custom-sal", name = "Consulting", type = CategoryType.INCOME)
+
+        val exp = expense(id = "exp-1", sourceAccountId = "cash", categoryId = starterFood.id, minorUnits = 5_000)
+        val inc = income(id = "inc-1", destinationAccountId = "cash", categoryId = customSalary.id, minorUnits = 20_000)
+        val tr = transfer(
+            id = "tr-1",
+            sourceAccountId = "cash",
+            destinationAccountId = "cash-2",
+            sent = Money(1_000, Currency.EGP),
+            received = Money(1_000, Currency.EGP)
+        )
+
+        accountRepository.allAccounts.emit(listOf(cash))
+        categoryRepository.activeCategories.emit(listOf(starterFood, customSalary))
+        transactionRepository.allTransactions.emit(listOf(exp, inc, tr))
+        runCurrent()
+
+        val recent = viewModel.uiState.value.recentTransactions
+        assertEquals(HomeTransactionTitle.Resolved("Food & Dining"), recent[0].title)
+        assertEquals("seed-expense-food", recent[0].categoryId)
+        assertEquals(MoneyUiModel(5_000L, Currency.EGP), recent[0].primaryMoney)
+        assertEquals("-", recent[0].primaryPrefix)
+        assertNull(recent[0].secondaryMoney)
+
+        assertEquals(HomeTransactionTitle.Resolved("Consulting"), recent[1].title)
+        assertEquals("custom-sal", recent[1].categoryId)
+        assertEquals(MoneyUiModel(20_000L, Currency.EGP), recent[1].primaryMoney)
+        assertEquals("+", recent[1].primaryPrefix)
+        assertNull(recent[1].secondaryMoney)
+
+        assertEquals(HomeTransactionTitle.TransferDefault, recent[2].title)
+        assertNull(recent[2].categoryId)
+        assertEquals(MoneyUiModel(1_000L, Currency.EGP), recent[2].primaryMoney)
+        assertEquals("", recent[2].primaryPrefix)
+        assertNull(recent[2].secondaryMoney)
     }
 
     @Test
@@ -320,6 +379,7 @@ class HomeViewModelTest {
             assertFalse(viewModel.uiState.value.isLoading)
             assertFalse(viewModel.uiState.value.hasObservedBalances)
             assertTrue(viewModel.uiState.value.activeAccounts.all { it.currentBalanceDisplay == null })
+            assertTrue(viewModel.uiState.value.activeAccounts.all { it.currentBalance == null })
             assertTrue(viewModel.uiState.value.currencyTotals.isEmpty())
 
             openingBalanceRepository.allOpeningBalances.emit(obs)
@@ -331,14 +391,17 @@ class HomeViewModelTest {
 
             val byId = state.activeAccounts.associateBy { it.id }
             assertEquals("1,250.50 EGP", byId.getValue("egp").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(125_050L, Currency.EGP), byId.getValue("egp").currentBalance)
             assertEquals("0.00 SAR", byId.getValue("sar").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(0L, Currency.SAR), byId.getValue("sar").currentBalance)
             assertEquals("-300.00 USD", byId.getValue("usd").currentBalanceDisplay)
+            assertEquals(MoneyUiModel(-30_000L, Currency.USD), byId.getValue("usd").currentBalance)
 
             assertEquals(
                 listOf(
-                    HomeCurrencyTotalUiModel("EGP", "1,250.50 EGP"),
-                    HomeCurrencyTotalUiModel("SAR", "0.00 SAR"),
-                    HomeCurrencyTotalUiModel("USD", "-300.00 USD")
+                    HomeCurrencyTotalUiModel("EGP", "1,250.50 EGP", MoneyUiModel(125_050L, Currency.EGP)),
+                    HomeCurrencyTotalUiModel("SAR", "0.00 SAR", MoneyUiModel(0L, Currency.SAR)),
+                    HomeCurrencyTotalUiModel("USD", "-300.00 USD", MoneyUiModel(-30_000L, Currency.USD))
                 ),
                 state.currencyTotals
             )
@@ -367,7 +430,9 @@ class HomeViewModelTest {
 
         val byId = viewModel.uiState.value.activeAccounts.associateBy { it.id }
         assertEquals("100.00 EGP", byId.getValue("cash").currentBalanceDisplay)
+        assertEquals(MoneyUiModel(10_000L, Currency.EGP), byId.getValue("cash").currentBalance)
         assertNull(byId.getValue("new-usd").currentBalanceDisplay)
+        assertNull(byId.getValue("new-usd").currentBalance)
     }
 
     @Test
@@ -405,8 +470,8 @@ class HomeViewModelTest {
         assertTrue(state.hasObservedBalances)
         assertEquals(
             listOf(
-                HomeCurrencyTotalUiModel("EGP", "750.00 EGP"),
-                HomeCurrencyTotalUiModel("USD", "0.00 USD")
+                HomeCurrencyTotalUiModel("EGP", "750.00 EGP", MoneyUiModel(75_000L, Currency.EGP)),
+                HomeCurrencyTotalUiModel("USD", "0.00 USD", MoneyUiModel(0L, Currency.USD))
             ),
             state.currencyTotals
         )
@@ -426,7 +491,7 @@ class HomeViewModelTest {
             runCurrent()
 
             assertEquals(
-                listOf(HomeCurrencyTotalUiModel("EGP", "0.00 EGP")),
+                listOf(HomeCurrencyTotalUiModel("EGP", "0.00 EGP", MoneyUiModel(0L, Currency.EGP))),
                 viewModel.uiState.value.currencyTotals
             )
 
@@ -435,8 +500,8 @@ class HomeViewModelTest {
             runCurrent()
             assertEquals(
                 listOf(
-                    HomeCurrencyTotalUiModel("EGP", "0.00 EGP"),
-                    HomeCurrencyTotalUiModel("USD", "0.00 USD")
+                    HomeCurrencyTotalUiModel("EGP", "0.00 EGP", MoneyUiModel(0L, Currency.EGP)),
+                    HomeCurrencyTotalUiModel("USD", "0.00 USD", MoneyUiModel(0L, Currency.USD))
                 ),
                 viewModel.uiState.value.currencyTotals
             )
@@ -452,8 +517,8 @@ class HomeViewModelTest {
             )
             assertEquals(
                 listOf(
-                    HomeCurrencyTotalUiModel("EGP", "200.00 EGP"),
-                    HomeCurrencyTotalUiModel("USD", "0.00 USD")
+                    HomeCurrencyTotalUiModel("EGP", "200.00 EGP", MoneyUiModel(20_000L, Currency.EGP)),
+                    HomeCurrencyTotalUiModel("USD", "0.00 USD", MoneyUiModel(0L, Currency.USD))
                 ),
                 viewModel.uiState.value.currencyTotals
             )
@@ -469,8 +534,8 @@ class HomeViewModelTest {
             )
             assertEquals(
                 listOf(
-                    HomeCurrencyTotalUiModel("EGP", "200.00 EGP"),
-                    HomeCurrencyTotalUiModel("USD", "150.00 USD")
+                    HomeCurrencyTotalUiModel("EGP", "200.00 EGP", MoneyUiModel(20_000L, Currency.EGP)),
+                    HomeCurrencyTotalUiModel("USD", "150.00 USD", MoneyUiModel(15_000L, Currency.USD))
                 ),
                 viewModel.uiState.value.currencyTotals
             )
@@ -510,8 +575,9 @@ class HomeViewModelTest {
             assertTrue(failed.balancesUnavailable)
             // Last successful balance snapshot must be preserved!
             assertEquals("400.00 EGP", failed.activeAccounts.single().currentBalanceDisplay)
+            assertEquals(MoneyUiModel(40_000L, Currency.EGP), failed.activeAccounts.single().currentBalance)
             assertEquals(
-                listOf(HomeCurrencyTotalUiModel("EGP", "400.00 EGP")),
+                listOf(HomeCurrencyTotalUiModel("EGP", "400.00 EGP", MoneyUiModel(40_000L, Currency.EGP))),
                 failed.currencyTotals
             )
 
@@ -547,8 +613,9 @@ class HomeViewModelTest {
             val recovered = viewModel.uiState.value
             assertFalse(recovered.balancesUnavailable)
             assertEquals("650.00 EGP", recovered.activeAccounts.single().currentBalanceDisplay)
+            assertEquals(MoneyUiModel(65_000L, Currency.EGP), recovered.activeAccounts.single().currentBalance)
             assertEquals(
-                listOf(HomeCurrencyTotalUiModel("EGP", "650.00 EGP")),
+                listOf(HomeCurrencyTotalUiModel("EGP", "650.00 EGP", MoneyUiModel(65_000L, Currency.EGP))),
                 recovered.currencyTotals
             )
         }
@@ -628,6 +695,29 @@ class HomeViewModelTest {
             assertNull(overflowVm.uiState.value.observationError)
             assertTrue(overflowVm.uiState.value.balancesUnavailable)
         }
+
+    @Test
+    fun legacyPositionalConstructorsPreserveDefaultsForTypedFinancialFields() {
+        val account = AccountUiModel("cash", "Cash", AccountType.CASH, "EGP")
+        assertNull(account.currentBalance)
+        assertNull(account.openingBalance)
+
+        val total = HomeCurrencyTotalUiModel("EGP", "100.00 EGP")
+        assertNull(total.total)
+
+        val item = HomeTransactionItemUiModel(
+            id = "tx-1",
+            type = HomeTransactionType.INCOME,
+            title = HomeTransactionTitle.IncomeDefault,
+            accountLabel = HomeTransactionAccountLabel.Single("Cash"),
+            amountDisplay = "+100.00 EGP",
+            note = null,
+            occurredAt = BASE_TIME
+        )
+        assertNull(item.primaryMoney)
+        assertEquals("", item.primaryPrefix)
+        assertNull(item.secondaryMoney)
+    }
 
     private fun createViewModel(): HomeViewModel = HomeViewModel(
         observeAllAccountsUseCase = ObserveAllAccountsUseCase(accountRepository),

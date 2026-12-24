@@ -13,8 +13,8 @@
     <string name="home_accounts_section_title">Active accounts</string>
     <string name="home_accounts_see_all">See all</string>
     <plurals name="home_active_accounts_count">
-        <item quantity="one">%1$d active</item>
-        <item quantity="other">%1$d active</item>
+        <item quantity="one">%1$s active</item>
+        <item quantity="other">%1$s active</item>
     </plurals>
     <string name="home_accounts_empty_title">No active accounts yet</string>
     <string name="home_accounts_empty_message">Add an account to start recording transactions.</string>
@@ -305,4 +305,21 @@
     <string name="settings_about_version_unavailable">Unavailable</string>
     <string name="settings_error_save_failed">Couldn\'t save your setting. Try again.</string>
     <string name="settings_error_load">Couldn\'t load your settings. Please try again.</string>
+
+    <string name="category_expense_food">Food &amp; Dining</string>
+    <string name="category_expense_groceries">Groceries</string>
+    <string name="category_expense_transport">Transport</string>
+    <string name="category_expense_bills">Bills &amp; Utilities</string>
+    <string name="category_expense_health">Health</string>
+    <string name="category_expense_shopping">Shopping</string>
+    <string name="category_expense_fees">Fees &amp; Charges</string>
+    <string name="category_expense_other">Other</string>
+    <string name="category_income_salary">Salary</string>
+    <string name="category_income_freelance">Freelance</string>
+    <string name="category_income_other">Other</string>
+
+    <string name="currency_egp_name">Egyptian Pound</string>
+    <string name="currency_sar_name">Saudi Riyal</string>
+    <string name="currency_usd_name">US Dollar</string>
+    <string name="currency_name_with_code">%1$s (%2$s)</string>
 </resources>

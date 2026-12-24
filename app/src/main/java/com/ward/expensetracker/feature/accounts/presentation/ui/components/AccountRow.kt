@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.MoneyFormatter
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
 import com.ward.expensetracker.feature.accounts.presentation.ui.ltrIsolate
@@ -54,6 +56,33 @@ fun AccountRow(
     val renameCd = stringResource(R.string.accounts_action_rename_cd, account.name)
     val archiveCd = stringResource(R.string.accounts_action_archive_cd, account.name)
     val accountTypeLabel = stringResource(account.type.labelRes())
+    val locale = LocalLocale.current.platformLocale
+    val currentBalanceText = remember(
+        account.currentBalance,
+        account.currentBalanceDisplay,
+        locale
+    ) {
+        account.currentBalance?.let { money ->
+            MoneyFormatter.format(
+                minorUnits = money.minorUnits,
+                currency = money.currency,
+                locale = locale
+            )
+        } ?: account.currentBalanceDisplay
+    }
+    val openingBalanceText = remember(
+        account.openingBalance,
+        account.openingBalanceDisplay,
+        locale
+    ) {
+        account.openingBalance?.let { money ->
+            MoneyFormatter.format(
+                minorUnits = money.minorUnits,
+                currency = money.currency,
+                locale = locale
+            )
+        } ?: account.openingBalanceDisplay
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -79,12 +108,20 @@ fun AccountRow(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
+                val metadataCd = "$accountTypeLabel · ${account.currencyCode}"
                 Text(
                     text = "$accountTypeLabel · ${ltrIsolate(account.currencyCode)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics {
+                        contentDescription = metadataCd
+                    }
                 )
-                account.currentBalanceDisplay?.let { balanceDisplay ->
+                currentBalanceText?.let { balanceDisplay ->
+                    val balanceCd = stringResource(
+                        R.string.accounts_balance_label,
+                        balanceDisplay
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = stringResource(
@@ -92,10 +129,17 @@ fun AccountRow(
                             ltrIsolate(balanceDisplay)
                         ),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics {
+                            contentDescription = balanceCd
+                        }
                     )
                 }
-                account.openingBalanceDisplay?.let { openingBalanceDisplay ->
+                openingBalanceText?.let { openingBalanceDisplay ->
+                    val openingBalanceCd = stringResource(
+                        R.string.accounts_opening_balance_label,
+                        openingBalanceDisplay
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(
@@ -103,7 +147,10 @@ fun AccountRow(
                             ltrIsolate(openingBalanceDisplay)
                         ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics {
+                            contentDescription = openingBalanceCd
+                        }
                     )
                 }
             }

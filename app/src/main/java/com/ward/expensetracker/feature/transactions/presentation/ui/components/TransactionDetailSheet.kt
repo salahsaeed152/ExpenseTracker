@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.ltrIsolate
 import com.ward.expensetracker.feature.transactions.presentation.model.LinkedTransferFeeStatus
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryItemUiModel
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionsMutationError
@@ -107,6 +108,12 @@ fun TransactionDetailSheet(
                 DetailStatusBadge(item = item)
             }
 
+            val categoryRef = when (item) {
+                is TransactionHistoryItemUiModel.Income -> item.category
+                is TransactionHistoryItemUiModel.Expense -> item.category
+                is TransactionHistoryItemUiModel.Transfer -> null
+            }
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -118,13 +125,13 @@ fun TransactionDetailSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = resolveTitleText(item.title),
+                        text = resolveTitleText(item.title, categoryRef),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = item.primaryAmountDisplay,
+                        text = ltrIsolate(item.primaryAmountDisplay),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (item.isExcludedFromCalculations) {
@@ -140,7 +147,10 @@ fun TransactionDetailSheet(
                     )
                     item.secondaryAmountDisplay?.let { secondary ->
                         Text(
-                            text = stringResource(R.string.transactions_transfer_secondary_amount, secondary),
+                            text = stringResource(
+                                R.string.transactions_transfer_secondary_amount,
+                                ltrIsolate(secondary)
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textDecoration = if (item.isExcludedFromCalculations) {
@@ -167,7 +177,7 @@ fun TransactionDetailSheet(
                     is TransactionHistoryItemUiModel.Income -> {
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_amount_label),
-                            value = item.primaryAmountDisplay
+                            value = ltrIsolate(item.primaryAmountDisplay)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_account_label),
@@ -182,10 +192,12 @@ fun TransactionDetailSheet(
                         if (item.amount.currency.code != "EGP") {
                             DetailFieldRow(
                                 label = stringResource(R.string.transaction_detail_reporting_rate_label),
-                                value = stringResource(
-                                    R.string.transaction_detail_reporting_rate_value,
-                                    item.reportingRate.currency.code,
-                                    item.reportingRate.egpPerUnit.stripTrailingZeros().toPlainString()
+                                value = ltrIsolate(
+                                    stringResource(
+                                        R.string.transaction_detail_reporting_rate_value,
+                                        item.reportingRate.currency.code,
+                                        item.reportingRate.egpPerUnit.stripTrailingZeros().toPlainString()
+                                    )
                                 )
                             )
                         }
@@ -194,7 +206,7 @@ fun TransactionDetailSheet(
                     is TransactionHistoryItemUiModel.Expense -> {
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_amount_label),
-                            value = item.primaryAmountDisplay
+                            value = ltrIsolate(item.primaryAmountDisplay)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_account_label),
@@ -215,10 +227,12 @@ fun TransactionDetailSheet(
                         if (item.amount.currency.code != "EGP") {
                             DetailFieldRow(
                                 label = stringResource(R.string.transaction_detail_reporting_rate_label),
-                                value = stringResource(
-                                    R.string.transaction_detail_reporting_rate_value,
-                                    item.reportingRate.currency.code,
-                                    item.reportingRate.egpPerUnit.stripTrailingZeros().toPlainString()
+                                value = ltrIsolate(
+                                    stringResource(
+                                        R.string.transaction_detail_reporting_rate_value,
+                                        item.reportingRate.currency.code,
+                                        item.reportingRate.egpPerUnit.stripTrailingZeros().toPlainString()
+                                    )
                                 )
                             )
                         }
@@ -227,11 +241,11 @@ fun TransactionDetailSheet(
                     is TransactionHistoryItemUiModel.Transfer -> {
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_sent_label),
-                            value = item.sentAmountDisplay
+                            value = ltrIsolate(item.sentAmountDisplay)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_received_label),
-                            value = item.receivedAmountDisplay
+                            value = ltrIsolate(item.receivedAmountDisplay)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_from_account_label),
@@ -244,27 +258,30 @@ fun TransactionDetailSheet(
                         item.appliedRate?.let { rate ->
                             DetailFieldRow(
                                 label = stringResource(R.string.transaction_detail_transfer_rate_label),
-                                value = stringResource(
-                                    R.string.transaction_detail_transfer_rate_value,
-                                    rate.fromCurrency.code,
-                                    rate.toPerFrom.stripTrailingZeros().toPlainString(),
-                                    rate.toCurrency.code
+                                value = ltrIsolate(
+                                    stringResource(
+                                        R.string.transaction_detail_transfer_rate_value,
+                                        rate.fromCurrency.code,
+                                        rate.toPerFrom.stripTrailingZeros().toPlainString(),
+                                        rate.toCurrency.code
+                                    )
                                 )
                             )
                         }
                         item.linkedFee?.let { linkedFee ->
+                            val isolatedFeeAmount = ltrIsolate(linkedFee.formattedAmount)
                             val feeText = when (linkedFee.status) {
                                 LinkedTransferFeeStatus.ACTIVE -> stringResource(
                                     R.string.transaction_detail_linked_fee_active,
-                                    linkedFee.formattedAmount
+                                    isolatedFeeAmount
                                 )
                                 LinkedTransferFeeStatus.DIRECTLY_VOIDED -> stringResource(
                                     R.string.transaction_detail_linked_fee_voided,
-                                    linkedFee.formattedAmount
+                                    isolatedFeeAmount
                                 )
                                 LinkedTransferFeeStatus.EXCLUDED_BY_VOIDED_PARENT -> stringResource(
                                     R.string.transaction_detail_linked_fee_excluded,
-                                    linkedFee.formattedAmount
+                                    isolatedFeeAmount
                                 )
                             }
                             DetailFieldRow(
@@ -384,18 +401,19 @@ private fun TransactionVoidConfirmDialog(
 
                 if (item is TransactionHistoryItemUiModel.Transfer) {
                     item.linkedFee?.let { linkedFee ->
+                        val isolatedFeeAmount = ltrIsolate(linkedFee.formattedAmount)
                         val feeNotice = when (linkedFee.status) {
                             LinkedTransferFeeStatus.ACTIVE -> stringResource(
                                 R.string.transaction_void_confirm_linked_fee_active,
-                                linkedFee.formattedAmount
+                                isolatedFeeAmount
                             )
                             LinkedTransferFeeStatus.DIRECTLY_VOIDED -> stringResource(
                                 R.string.transaction_void_confirm_linked_fee_voided,
-                                linkedFee.formattedAmount
+                                isolatedFeeAmount
                             )
                             LinkedTransferFeeStatus.EXCLUDED_BY_VOIDED_PARENT -> stringResource(
                                 R.string.transaction_void_confirm_linked_fee_excluded,
-                                linkedFee.formattedAmount
+                                isolatedFeeAmount
                             )
                         }
                         Surface(

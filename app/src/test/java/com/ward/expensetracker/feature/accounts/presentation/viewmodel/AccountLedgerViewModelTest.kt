@@ -31,6 +31,7 @@ import com.ward.expensetracker.feature.transactions.domain.repository.Transactio
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
 import com.ward.expensetracker.feature.transactions.domain.usecase.VoidTransactionUseCase
 import com.ward.expensetracker.feature.transactions.presentation.model.LinkedTransferFeeStatus
+import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryItemUiModel
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryTitle
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryTypeFilter
@@ -98,6 +99,7 @@ class AccountLedgerViewModelTest {
             assertTrue(viewModel.uiState.value.isLoading)
             assertEquals("acc-cash", viewModel.uiState.value.accountId)
             assertNull(viewModel.uiState.value.currentBalanceDisplay)
+            assertNull(viewModel.uiState.value.currentBalance)
             assertNull(viewModel.uiState.value.openingBalanceSummary)
             assertEquals(AccountLedgerFilter(), viewModel.uiState.value.filter)
             runCurrent()
@@ -130,6 +132,7 @@ class AccountLedgerViewModelTest {
             assertTrue(state.hasObservedOpeningBalances)
             assertTrue(state.hasObservedCategories)
             assertEquals("1,250.00 EGP", state.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(125_000L, Currency.EGP), state.currentBalance)
             assertEquals("+1,000.00 EGP", state.openingBalanceSummary?.formattedAmount)
             assertEquals(listOf("tx_inc-1", "ob_ob-cash"), state.entries.map { it.stableKey })
             val mappedInc = (state.entries[0] as AccountLedgerEntryUiModel.TransactionEntry).item
@@ -151,6 +154,7 @@ class AccountLedgerViewModelTest {
             assertFalse(missingState.isLoading)
             assertNull(missingState.accountName)
             assertNull(missingState.currentBalanceDisplay)
+            assertNull(missingState.currentBalance)
             assertNull(missingState.openingBalanceSummary)
             assertTrue(missingState.entries.isEmpty())
 
@@ -199,6 +203,7 @@ class AccountLedgerViewModelTest {
             assertEquals(AccountType.BANK, state.accountType)
             assertEquals(Currency.USD, state.currency)
             assertEquals("375.00 USD", state.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(37_500L, Currency.USD), state.currentBalance)
             assertEquals("+500.00 USD", state.openingBalanceSummary?.formattedAmount)
             assertEquals(listOf("tx_exp-old", "ob_ob-old"), state.entries.map { it.stableKey })
         }
@@ -219,6 +224,7 @@ class AccountLedgerViewModelTest {
         assertTrue(emptyState.hasObservedOpeningBalances)
         assertNull(emptyState.openingBalanceSummary)
         assertEquals("0.00 EGP", emptyState.currentBalanceDisplay)
+        assertEquals(MoneyUiModel(0L, Currency.EGP), emptyState.currentBalance)
         assertTrue(emptyState.entries.isEmpty())
 
         val ob = openingBalance("ob-cash", cash.id, Money(20_000L, Currency.EGP))
@@ -227,6 +233,7 @@ class AccountLedgerViewModelTest {
 
         val withObState = viewModel.uiState.value
         assertEquals("200.00 EGP", withObState.currentBalanceDisplay)
+        assertEquals(MoneyUiModel(20_000L, Currency.EGP), withObState.currentBalance)
         assertEquals("+200.00 EGP", withObState.openingBalanceSummary?.formattedAmount)
         assertEquals(listOf("ob_ob-cash"), withObState.entries.map { it.stableKey })
     }
@@ -269,6 +276,7 @@ class AccountLedgerViewModelTest {
             assertEquals(AccountLedgerObservationError.Unexpected, errored.openingBalancesObservationError)
             assertEquals(AccountLedgerObservationError.Unexpected, errored.categoriesObservationError)
             assertNull(errored.currentBalanceDisplay)
+            assertNull(errored.currentBalance)
             assertNull(errored.openingBalanceSummary)
             assertEquals(listOf("tx_exp-1"), errored.entries.map { it.stableKey })
             assertEquals(1, accountRepository.observeAllCalls)
@@ -299,6 +307,7 @@ class AccountLedgerViewModelTest {
             assertTrue(recovered.hasObservedOpeningBalances)
             assertTrue(recovered.hasObservedCategories)
             assertEquals("75.00 EGP", recovered.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(7_500L, Currency.EGP), recovered.currentBalance)
             assertEquals("+100.00 EGP", recovered.openingBalanceSummary?.formattedAmount)
             val resolvedItem = (recovered.entries[0] as AccountLedgerEntryUiModel.TransactionEntry).item
             assertEquals(TransactionHistoryTitle.Resolved("Food"), resolvedItem.title)
@@ -368,12 +377,14 @@ class AccountLedgerViewModelTest {
         // Opening balances haven't emitted yet -> no balance fabricated!
         assertFalse(viewModel.uiState.value.isLoading)
         assertNull(viewModel.uiState.value.currentBalanceDisplay)
+        assertNull(viewModel.uiState.value.currentBalance)
         assertNull(viewModel.uiState.value.openingBalanceSummary)
         assertEquals(listOf("tx_inc-1"), viewModel.uiState.value.entries.map { it.stableKey })
 
         openingBalanceRepository.allOpeningBalances.emit(emptyList())
         runCurrent()
         assertEquals("50.00 EGP", viewModel.uiState.value.currentBalanceDisplay)
+        assertEquals(MoneyUiModel(5_000L, Currency.EGP), viewModel.uiState.value.currentBalance)
     }
 
     @Test
@@ -399,27 +410,34 @@ class AccountLedgerViewModelTest {
             runCurrent()
 
             val expectedBalance = "1,250.00 EGP" // 1000 + 500 - 200 - 50
+            val expectedBalanceMoney = MoneyUiModel(125_000L, Currency.EGP)
             assertEquals(expectedBalance, viewModel.uiState.value.currentBalanceDisplay)
+            assertEquals(expectedBalanceMoney, viewModel.uiState.value.currentBalance)
 
             viewModel.setTypeFilter(TransactionHistoryTypeFilter.EXPENSES)
             assertEquals(expectedBalance, viewModel.uiState.value.currentBalanceDisplay)
+            assertEquals(expectedBalanceMoney, viewModel.uiState.value.currentBalance)
             assertEquals(listOf("tx_exp-1", "tx_exp-void"), viewModel.uiState.value.entries.map { it.stableKey })
 
             viewModel.setShowVoided(false)
             assertEquals(expectedBalance, viewModel.uiState.value.currentBalanceDisplay)
+            assertEquals(expectedBalanceMoney, viewModel.uiState.value.currentBalance)
             assertEquals(listOf("tx_exp-1"), viewModel.uiState.value.entries.map { it.stableKey })
 
             viewModel.setTypeFilter(TransactionHistoryTypeFilter.INCOME)
             assertEquals(expectedBalance, viewModel.uiState.value.currentBalanceDisplay)
+            assertEquals(expectedBalanceMoney, viewModel.uiState.value.currentBalance)
             assertEquals(listOf("tx_inc-1"), viewModel.uiState.value.entries.map { it.stableKey })
 
             viewModel.setTypeFilter(TransactionHistoryTypeFilter.TRANSFERS)
             assertEquals(expectedBalance, viewModel.uiState.value.currentBalanceDisplay)
+            assertEquals(expectedBalanceMoney, viewModel.uiState.value.currentBalance)
             assertEquals(listOf("tx_tr-1"), viewModel.uiState.value.entries.map { it.stableKey })
 
             viewModel.clearFilters()
             assertEquals(AccountLedgerFilter(), viewModel.uiState.value.filter)
             assertEquals(expectedBalance, viewModel.uiState.value.currentBalanceDisplay)
+            assertEquals(expectedBalanceMoney, viewModel.uiState.value.currentBalance)
             assertTrue(viewModel.uiState.value.entries.any { it.stableKey == "ob_ob-cash" })
 
             assertEquals(1, accountRepository.observeAllCalls)
@@ -1328,6 +1346,7 @@ class AccountLedgerViewModelTest {
             )
             assertEquals(listOf("tx_inc-1", "ob_ob-valid"), vm.uiState.value.entries.map { it.stableKey })
             assertNull(vm.uiState.value.currentBalanceDisplay)
+            assertNull(vm.uiState.value.currentBalance)
             assertNull(vm.uiState.value.openingBalanceSummary)
 
             // Retry restarts ONLY openingBalances (not transactions) and keeps last validated snapshot while pending.
@@ -1339,6 +1358,7 @@ class AccountLedgerViewModelTest {
             assertEquals(obCallsBeforeRetry + 1, openingBalanceRepository.observeAllCalls)
             assertEquals(listOf("tx_inc-1", "ob_ob-valid"), vm.uiState.value.entries.map { it.stableKey })
             assertNull(vm.uiState.value.currentBalanceDisplay)
+            assertNull(vm.uiState.value.currentBalance)
 
             // Once openingBalances emits, complete candidate re-triggers CalculationFailed on mismatchExp!
             openingBalanceRepository.allOpeningBalances.emit(listOf(obValid))
@@ -1346,6 +1366,7 @@ class AccountLedgerViewModelTest {
             assertEquals(AccountLedgerObservationError.CalculationFailed, vm.uiState.value.observationError)
             assertEquals(listOf("tx_inc-1", "ob_ob-valid"), vm.uiState.value.entries.map { it.stableKey })
             assertNull(vm.uiState.value.currentBalanceDisplay)
+            assertNull(vm.uiState.value.currentBalance)
 
             // Valid candidate recovery updates all state atomically.
             val inc2 = income("inc-2", cash.id, Money(20_000L, Currency.EGP))
@@ -1353,6 +1374,7 @@ class AccountLedgerViewModelTest {
             runCurrent()
             assertNull(vm.uiState.value.observationError)
             assertEquals("800.00 EGP", vm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(80_000L, Currency.EGP), vm.uiState.value.currentBalance)
             assertEquals(listOf("tx_inc-1", "tx_inc-2", "ob_ob-valid"), vm.uiState.value.entries.map { it.stableKey })
 
             // 3. Duplicate opening balances followed by transactions failure must NOT publish ob-dup-1.
@@ -1369,6 +1391,7 @@ class AccountLedgerViewModelTest {
             assertEquals(listOf("tx_inc-1", "tx_inc-2", "ob_ob-valid"), vm.uiState.value.entries.map { it.stableKey })
             assertNull(vm.uiState.value.openingBalanceSummary)
             assertNull(vm.uiState.value.currentBalanceDisplay)
+            assertNull(vm.uiState.value.currentBalance)
         }
 
     @Test
@@ -1403,16 +1426,19 @@ class AccountLedgerViewModelTest {
             assertNull(allFiniteState.openingBalancesObservationError)
             assertNull(allFiniteState.categoriesObservationError)
             assertEquals("1,300.00 EGP", allFiniteState.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(130_000L, Currency.EGP), allFiniteState.currentBalance)
             assertEquals("+1,000.00 EGP", allFiniteState.openingBalanceSummary?.formattedAmount)
             assertEquals(listOf("tx_exp-1", "tx_inc-1", "ob_ob-cash"), allFiniteState.entries.map { it.stableKey })
 
             // Filter changes after normal completion preserve verified balance and opening balance summary.
             allFiniteVm.setTypeFilter(TransactionHistoryTypeFilter.EXPENSES)
             assertEquals("1,300.00 EGP", allFiniteVm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(130_000L, Currency.EGP), allFiniteVm.uiState.value.currentBalance)
             assertEquals("+1,000.00 EGP", allFiniteVm.uiState.value.openingBalanceSummary?.formattedAmount)
             assertEquals(listOf("tx_exp-1"), allFiniteVm.uiState.value.entries.map { it.stableKey })
             allFiniteVm.setTypeFilter(TransactionHistoryTypeFilter.ALL)
             assertEquals("1,300.00 EGP", allFiniteVm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(130_000L, Currency.EGP), allFiniteVm.uiState.value.currentBalance)
 
             // Retry does NOT restart normally completed flows that supplied valid data.
             allFiniteVm.retry()
@@ -1422,6 +1448,7 @@ class AccountLedgerViewModelTest {
             assertEquals(1, openingBalanceRepository.observeAllCalls)
             assertEquals(1, categoryRepository.observeAllCalls)
             assertEquals("1,300.00 EGP", allFiniteVm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(130_000L, Currency.EGP), allFiniteVm.uiState.value.currentBalance)
 
             // Active transactions stream emitting after finite accounts/openingBalances/categories completed keeps balance accurate.
             transactionRepository.allFlowFactory = null
@@ -1430,10 +1457,12 @@ class AccountLedgerViewModelTest {
             transactionRepository.allTransactions.emit(listOf(inc1))
             runCurrent()
             assertEquals("1,500.00 EGP", activeTxVm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(150_000L, Currency.EGP), activeTxVm.uiState.value.currentBalance)
 
             transactionRepository.allTransactions.emit(listOf(inc1, exp1))
             runCurrent()
             assertEquals("1,300.00 EGP", activeTxVm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(130_000L, Currency.EGP), activeTxVm.uiState.value.currentBalance)
         }
 
     @Test
@@ -1467,6 +1496,7 @@ class AccountLedgerViewModelTest {
             assertNull(emptyCompleted.openingBalancesObservationError)
             assertNull(emptyCompleted.categoriesObservationError)
             assertNull(emptyCompleted.currentBalanceDisplay)
+            assertNull(emptyCompleted.currentBalance)
             assertNull(emptyCompleted.openingBalanceSummary)
             assertTrue(emptyCompleted.entries.isEmpty())
 
@@ -1482,6 +1512,7 @@ class AccountLedgerViewModelTest {
             openingBalanceRepository.allOpeningBalances.emit(listOf(ob))
             runCurrent()
             assertEquals("1,250.00 EGP", vm.uiState.value.currentBalanceDisplay)
+            assertEquals(MoneyUiModel(125_000L, Currency.EGP), vm.uiState.value.currentBalance)
             assertEquals("+1,000.00 EGP", vm.uiState.value.openingBalanceSummary?.formattedAmount)
 
             // 2. Accounts itself completing empty stops loading without marking account missing or throwing error.
@@ -1496,6 +1527,7 @@ class AccountLedgerViewModelTest {
             assertNull(emptyAccountsVm.uiState.value.accountsObservationError)
             assertNull(emptyAccountsVm.uiState.value.observationError)
             assertNull(emptyAccountsVm.uiState.value.currentBalanceDisplay)
+            assertNull(emptyAccountsVm.uiState.value.currentBalance)
         }
 
     private fun viewModel(accountId: String) = AccountLedgerViewModel(

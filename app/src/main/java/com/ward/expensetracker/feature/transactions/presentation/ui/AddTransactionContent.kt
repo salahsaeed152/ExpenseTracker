@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.resolveCategoryName
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
 import com.ward.expensetracker.feature.accounts.presentation.ui.ltrIsolate
@@ -774,7 +775,7 @@ private fun CategorySection(
                                     )
                             )
                             Text(
-                                text = category.name,
+                                text = resolveCategoryName(category.id, category.name),
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {

@@ -2,6 +2,7 @@ package com.ward.expensetracker.feature.accounts.presentation.ui
 
 import androidx.annotation.StringRes
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.ltrIsolate as coreLtrIsolate
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsMutationError
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsObservationError
@@ -28,4 +29,4 @@ internal fun AccountsMutationError.messageRes(
     AccountsMutationError.Unexpected -> unexpectedRes
 }
 
-internal fun ltrIsolate(text: String): String = "\u2066$text\u2069"
+internal fun ltrIsolate(text: String): String = coreLtrIsolate(text)

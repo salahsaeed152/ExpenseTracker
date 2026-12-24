@@ -2,13 +2,11 @@ package com.ward.expensetracker.core.database
 
 import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
+import com.ward.expensetracker.feature.categories.domain.model.StarterCategoryDefinitions
 import java.time.Clock
 
-data class StarterCategoryDefinition(
-    val id: String,
-    val name: String,
-    val categoryType: String
-)
+typealias StarterCategoryDefinition =
+    com.ward.expensetracker.feature.categories.domain.model.StarterCategoryDefinition
 
 /**
  * Atomically seeds starter categories once per database lifetime.
@@ -24,19 +22,7 @@ object StarterCategorySeeder {
     const val MARKER_KEY = "starter_categories_v1"
     private const val SAVEPOINT_NAME = "starter_category_seed"
 
-    val STARTER_CATEGORIES: List<StarterCategoryDefinition> = listOf(
-        StarterCategoryDefinition("seed-expense-food", "Food & Dining", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-groceries", "Groceries", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-transport", "Transport", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-bills", "Bills & Utilities", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-health", "Health", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-shopping", "Shopping", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-fees", "Fees & Charges", "EXPENSE"),
-        StarterCategoryDefinition("seed-expense-other", "Other", "EXPENSE"),
-        StarterCategoryDefinition("seed-income-salary", "Salary", "INCOME"),
-        StarterCategoryDefinition("seed-income-freelance", "Freelance", "INCOME"),
-        StarterCategoryDefinition("seed-income-other", "Other", "INCOME")
-    )
+    val STARTER_CATEGORIES: List<StarterCategoryDefinition> = StarterCategoryDefinitions.ALL
 
     fun seedIfNeeded(
         connection: SQLiteConnection,

@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.text.BidiFormatter
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.ltrIsolate
+import com.ward.expensetracker.core.presentation.resolveCategoryName
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionAccountRef
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionCategoryRef
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryItemUiModel
@@ -81,7 +83,12 @@ fun TransactionHistoryRow(
         )
     }
 
-    val titleText = resolveTitleText(item.title)
+    val categoryRef = when (item) {
+        is TransactionHistoryItemUiModel.Income -> item.category
+        is TransactionHistoryItemUiModel.Expense -> item.category
+        is TransactionHistoryItemUiModel.Transfer -> null
+    }
+    val titleText = resolveTitleText(item.title, categoryRef)
     val accountLabel = when (item) {
         is TransactionHistoryItemUiModel.Income -> formatAccountLabel(item.destinationAccount)
         is TransactionHistoryItemUiModel.Expense -> formatAccountLabel(item.sourceAccount)
@@ -229,7 +236,7 @@ fun TransactionHistoryRow(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = item.primaryAmountDisplay,
+                    text = ltrIsolate(item.primaryAmountDisplay),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (item.isExcludedFromCalculations) {
@@ -242,7 +249,10 @@ fun TransactionHistoryRow(
                 )
                 item.secondaryAmountDisplay?.let { received ->
                     Text(
-                        text = stringResource(R.string.transactions_transfer_secondary_amount, received),
+                        text = stringResource(
+                            R.string.transactions_transfer_secondary_amount,
+                            ltrIsolate(received)
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textDecoration = amountDecoration,
@@ -278,8 +288,11 @@ internal fun StatusBadge(
 }
 
 @Composable
-internal fun resolveTitleText(title: TransactionHistoryTitle): String = when (title) {
-    is TransactionHistoryTitle.Resolved -> title.text
+internal fun resolveTitleText(
+    title: TransactionHistoryTitle,
+    category: TransactionCategoryRef? = null
+): String = when (title) {
+    is TransactionHistoryTitle.Resolved -> resolveCategoryName(category?.id, title.text)
     TransactionHistoryTitle.IncomeDefault -> stringResource(R.string.transactions_type_income)
     TransactionHistoryTitle.ExpenseDefault -> stringResource(R.string.transactions_type_expense)
     TransactionHistoryTitle.TransferDefault -> stringResource(R.string.transactions_type_transfer)
@@ -300,8 +313,14 @@ internal fun formatAccountLabel(account: TransactionAccountRef): String {
 @Composable
 internal fun formatCategoryLabel(category: TransactionCategoryRef): String = when {
     category.isMissing -> stringResource(R.string.transactions_unavailable_category)
-    category.isArchived -> stringResource(R.string.transactions_category_archived_suffix, category.name)
-    else -> category.name
+    else -> {
+        val localizedName = resolveCategoryName(category.id, category.name)
+        if (category.isArchived) {
+            stringResource(R.string.transactions_category_archived_suffix, localizedName)
+        } else {
+            localizedName
+        }
+    }
 }
 
 private fun formatTime(instant: Instant, formatter: DateTimeFormatter): String =
