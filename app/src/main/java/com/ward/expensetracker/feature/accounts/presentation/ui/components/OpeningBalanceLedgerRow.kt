@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerEntryUiModel
+import com.ward.expensetracker.feature.accounts.presentation.ui.ltrIsolate
 import com.ward.expensetracker.feature.transactions.presentation.ui.components.StatusBadge
 import java.time.format.DateTimeFormatter
 
@@ -88,7 +89,7 @@ fun OpeningBalanceLedgerRow(
             }
 
             Text(
-                text = entry.formattedAmount,
+                text = ltrIsolate(entry.formattedAmount),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = when {

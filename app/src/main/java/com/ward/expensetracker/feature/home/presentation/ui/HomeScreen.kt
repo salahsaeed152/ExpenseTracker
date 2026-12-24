@@ -12,6 +12,7 @@ fun HomeScreen(
     onAddTransaction: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenTransactions: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -21,6 +22,7 @@ fun HomeScreen(
         onAddTransaction = onAddTransaction,
         onOpenAccounts = onOpenAccounts,
         onOpenTransactions = onOpenTransactions,
+        onOpenSettings = onOpenSettings,
         onRetry = viewModel::retry,
         onDismissError = viewModel::dismissError,
         onDismissCategoryWarning = viewModel::dismissCategoryWarning,

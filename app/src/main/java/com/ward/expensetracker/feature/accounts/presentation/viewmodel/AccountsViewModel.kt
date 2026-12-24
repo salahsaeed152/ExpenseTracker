@@ -27,6 +27,7 @@ import com.ward.expensetracker.feature.accounts.presentation.model.OpeningBalanc
 import com.ward.expensetracker.feature.accounts.presentation.model.OpeningBalanceAmountResult
 import com.ward.expensetracker.feature.accounts.presentation.model.OpeningBalanceFormMapper
 import com.ward.expensetracker.feature.accounts.presentation.model.toUiModel
+import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.util.UUID
@@ -48,7 +49,8 @@ class AccountsViewModel @Inject constructor(
     private val createAccountUseCase: CreateAccountUseCase,
     private val updateAccountNameUseCase: UpdateAccountNameUseCase,
     private val archiveAccountUseCase: ArchiveAccountUseCase,
-    private val createOpeningBalanceUseCase: CreateOpeningBalanceUseCase
+    private val createOpeningBalanceUseCase: CreateOpeningBalanceUseCase,
+    private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
     private val mutationLock = Any()
     private val _uiState = MutableStateFlow(AccountsUiState())
@@ -69,11 +71,13 @@ class AccountsViewModel @Inject constructor(
     private var accountsJob: Job? = null
     private var balancesJob: Job? = null
     private var openingBalancesJob: Job? = null
+    private var preferencesJob: Job? = null
 
     init {
         startAccountsObservation()
         startBalancesObservation()
         startOpeningBalancesObservation()
+        startPreferencesObservation()
     }
 
     fun retry() {
@@ -316,6 +320,22 @@ class AccountsViewModel @Inject constructor(
                     openingBalancesObserved = true
                     openingBalancesObservationError = null
                     rebuildUiState()
+                }
+        }
+    }
+
+    private fun startPreferencesObservation() {
+        preferencesJob?.cancel()
+        preferencesJob = viewModelScope.launch {
+            preferencesRepository.preferences
+                .catch { failure ->
+                    if (failure is CancellationException) throw failure
+                    // Retain the safe defaultCurrency fallback without disrupting account streams.
+                }
+                .collect { preferences ->
+                    _uiState.update { current ->
+                        current.copy(defaultCurrency = preferences.defaultCurrency)
+                    }
                 }
         }
     }

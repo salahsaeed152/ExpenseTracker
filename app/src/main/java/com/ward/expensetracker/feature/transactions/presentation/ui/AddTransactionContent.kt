@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,17 +62,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
+import com.ward.expensetracker.feature.accounts.presentation.ui.ltrIsolate
 import com.ward.expensetracker.feature.transactions.presentation.model.CategoryUiModel
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormField
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormType
@@ -84,15 +92,6 @@ import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTr
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AmountEntryRequirement
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-
-private val ScreenBackground = Color(0xFFF4F8F7)
-private val PrimaryTeal = Color(0xFF0F766E)
-private val SelectedCategoryBg = Color(0xFFCCFBF1)
-private val TypeSelectorBg = Color(0xFFE6EFED)
-private val PrimaryText = Color(0xFF0F1F1D)
-private val SecondaryText = Color(0xFF64748B)
-private val BorderColor = Color(0xFFE3ECEA)
-private val WhiteSurface = Color(0xFFFFFFFF)
 
 private const val AMOUNT_MAX_DECIMAL_PLACES = 2
 private const val RATE_MAX_DECIMAL_PLACES = 8
@@ -176,14 +175,18 @@ fun AddTransactionContent(
     val isAmountEntryEnabled = uiState.isAmountEntryEnabled
     val amountEntryHelperMessage = when (uiState.amountEntryRequirement) {
         AmountEntryRequirement.READY -> null
-        AmountEntryRequirement.NO_ACTIVE_ACCOUNTS -> "No active accounts available. Add an account first."
-        AmountEntryRequirement.SELECT_ACCOUNT -> "Select an account first to enter an amount."
-        AmountEntryRequirement.SELECT_SOURCE_ACCOUNT -> "Select a source account to enter an amount."
-        AmountEntryRequirement.SELECT_DESTINATION_ACCOUNT -> "Select a destination account to enter an amount."
+        AmountEntryRequirement.NO_ACTIVE_ACCOUNTS ->
+            stringResource(R.string.add_transaction_helper_no_active_accounts)
+        AmountEntryRequirement.SELECT_ACCOUNT ->
+            stringResource(R.string.add_transaction_helper_select_account)
+        AmountEntryRequirement.SELECT_SOURCE_ACCOUNT ->
+            stringResource(R.string.add_transaction_helper_select_source_account)
+        AmountEntryRequirement.SELECT_DESTINATION_ACCOUNT ->
+            stringResource(R.string.add_transaction_helper_select_destination_account)
         AmountEntryRequirement.SELECT_BOTH_TRANSFER_ACCOUNTS ->
-            "Select source and destination accounts to enter an amount."
+            stringResource(R.string.add_transaction_helper_select_both_transfer_accounts)
         AmountEntryRequirement.SELECT_DIFFERENT_TRANSFER_ACCOUNTS ->
-            "Choose two different accounts to enter an amount."
+            stringResource(R.string.add_transaction_helper_select_different_transfer_accounts)
     }
 
     val selectNumericTarget: (NumericInputTarget) -> Unit = { target ->
@@ -206,15 +209,18 @@ fun AddTransactionContent(
         }
     val categoryError = uiState.validationError.fieldError(TransactionFormField.CATEGORY)
 
+    val backCd = stringResource(R.string.add_transaction_action_back_cd)
+    val savingCd = stringResource(R.string.add_transaction_saving_cd)
+
     Scaffold(
-        containerColor = ScreenBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Add transaction",
-                        color = PrimaryText,
+                        text = stringResource(R.string.add_transaction_title),
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -222,19 +228,26 @@ fun AddTransactionContent(
                 navigationIcon = {
                     TextButton(
                         onClick = onBack,
-                        modifier = Modifier.semantics { contentDescription = "Back" }
+                        modifier = Modifier.semantics { contentDescription = backCd }
                     ) {
-                        Text("✕", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "✕",
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ScreenBackground)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         },
         bottomBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ScreenBackground)
+                    .background(MaterialTheme.colorScheme.background)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -315,22 +328,30 @@ fun AddTransactionContent(
                         .height(54.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = WhiteSurface
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     if (uiState.isSubmitting) {
                         CircularProgressIndicator(
                             modifier = Modifier
                                 .size(20.dp)
-                                .semantics { contentDescription = "Saving transaction" },
+                                .semantics { contentDescription = savingCd },
                             strokeWidth = 2.dp,
-                            color = WhiteSurface
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text("Saving…", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = stringResource(R.string.add_transaction_action_saving),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     } else {
-                        Text("✓  Save transaction", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = stringResource(R.string.add_transaction_action_save),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -369,7 +390,13 @@ fun AddTransactionContent(
             )
 
             AmountDisplaySection(
-                label = if (isCrossCurrencyTransfer) "Sent amount" else "Amount",
+                label = stringResource(
+                    if (isCrossCurrencyTransfer) {
+                        R.string.add_transaction_sent_amount_label
+                    } else {
+                        R.string.add_transaction_amount_label
+                    }
+                ),
                 amountText = uiState.form.amountText,
                 currencyCode = selectedAccount?.currencyCode,
                 enabled = isAmountEntryEnabled,
@@ -400,7 +427,10 @@ fun AddTransactionContent(
             if (isCrossCurrencyTransfer) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     NumericInputRowCard(
-                        label = "Received amount (${destinationAccount.currencyCode})",
+                        label = stringResource(
+                            R.string.add_transaction_received_amount_label,
+                            ltrIsolate(destinationAccount.currencyCode)
+                        ),
                         value = uiState.form.receivedAmountText,
                         prefix = destinationAccount.currencyCode,
                         placeholder = "0.00",
@@ -411,11 +441,17 @@ fun AddTransactionContent(
                         onClick = { selectNumericTarget(NumericInputTarget.RECEIVED_AMOUNT) }
                     )
                     NumericInputRowCard(
-                        label = "Transfer rate",
+                        label = stringResource(R.string.add_transaction_transfer_rate_label),
                         value = uiState.form.transferRateText,
                         prefix = null,
                         placeholder = "0.00",
-                        helperText = "1 ${sourceAccount.currencyCode} = ? ${destinationAccount.currencyCode}",
+                        helperText = ltrIsolate(
+                            stringResource(
+                                R.string.add_transaction_transfer_rate_helper,
+                                sourceAccount.currencyCode,
+                                destinationAccount.currencyCode
+                            )
+                        ),
                         isActive = effectiveNumericTarget == NumericInputTarget.TRANSFER_RATE && !isNoteFocused,
                         error = transferRateError,
                         fieldTestTag = "transaction_transfer_rate",
@@ -424,11 +460,16 @@ fun AddTransactionContent(
                 }
             } else if (showReportingRate) {
                 NumericInputRowCard(
-                    label = "Reporting rate",
+                    label = stringResource(R.string.add_transaction_reporting_rate_label),
                     value = uiState.form.reportingRateText,
                     prefix = null,
                     placeholder = "0.00",
-                    helperText = "1 ${selectedAccount.currencyCode} = ? EGP",
+                    helperText = ltrIsolate(
+                        stringResource(
+                            R.string.add_transaction_reporting_rate_helper,
+                            selectedAccount.currencyCode
+                        )
+                    ),
                     isActive = effectiveNumericTarget == NumericInputTarget.REPORTING_RATE && !isNoteFocused,
                     error = reportingRateError,
                     fieldTestTag = "transaction_reporting_rate",
@@ -455,10 +496,13 @@ fun AddTransactionContent(
             null
         }
         AccountSelectionSheet(
-            title = when (accountPickerTarget) {
-                AccountPickerTarget.SOURCE -> "Select source account"
-                AccountPickerTarget.DESTINATION -> "Select destination account"
-            },
+            title = stringResource(
+                when (accountPickerTarget) {
+                    AccountPickerTarget.SOURCE -> R.string.add_transaction_select_source_account_title
+                    AccountPickerTarget.DESTINATION ->
+                        R.string.add_transaction_select_destination_account_title
+                }
+            ),
             accounts = uiState.accounts,
             disabledAccountId = disabledId,
             isLoading = uiState.isLoadingAccounts,
@@ -478,7 +522,7 @@ private fun TransactionTypeSelector(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(TypeSelectorBg, RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
             .padding(4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -489,6 +533,11 @@ private fun TransactionTypeSelector(
             TransactionFormType.TRANSFER
         ).forEach { type ->
             val selected = selectedType == type
+            val labelRes = when (type) {
+                TransactionFormType.EXPENSE -> R.string.transactions_type_expense
+                TransactionFormType.INCOME -> R.string.transactions_type_income
+                TransactionFormType.TRANSFER -> R.string.transactions_type_transfer
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -497,7 +546,7 @@ private fun TransactionTypeSelector(
                     .clip(RoundedCornerShape(10.dp))
                     .testTag("transaction_type_${type.name.lowercase()}")
                     .background(
-                        color = if (selected) PrimaryTeal else Color.Transparent,
+                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                         shape = RoundedCornerShape(10.dp)
                     )
                     .selectable(
@@ -508,10 +557,16 @@ private fun TransactionTypeSelector(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = type.name.lowercase().replaceFirstChar(Char::uppercase),
-                    color = if (selected) WhiteSurface else SecondaryText,
+                    text = stringResource(labelRes),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -534,8 +589,8 @@ private fun AmountDisplaySection(
 ) {
     val borderColor = when {
         error != null -> MaterialTheme.colorScheme.error
-        isActive -> PrimaryTeal
-        else -> BorderColor
+        isActive -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outlineVariant
     }
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -543,8 +598,16 @@ private fun AmountDisplaySection(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = if (currencyCode == null) label else "$label ($currencyCode)",
-            color = SecondaryText,
+            text = if (currencyCode == null) {
+                label
+            } else {
+                stringResource(
+                    R.string.add_transaction_amount_with_currency,
+                    label,
+                    ltrIsolate(currencyCode)
+                )
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         )
@@ -556,39 +619,45 @@ private fun AmountDisplaySection(
                 .testTag(fieldTestTag)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             shape = RoundedCornerShape(20.dp),
-            color = WhiteSurface,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(if (isActive || error != null) 1.5.dp else 1.dp, borderColor)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                if (currencyCode != null) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    if (currencyCode != null) {
+                        Text(
+                            text = currencyCode,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Text(
-                        text = currencyCode,
-                        color = SecondaryText,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        text = amountText.ifEmpty { "0.00" },
+                        color = if (amountText.isEmpty()) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.width(6.dp))
                 }
-                Text(
-                    text = amountText.ifEmpty { "0.00" },
-                    color = if (amountText.isEmpty()) SecondaryText else PrimaryText,
-                    fontSize = 44.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
             }
         }
         if (helperMessage != null) {
             Text(
                 text = helperMessage,
-                color = SecondaryText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.testTag("amount_entry_helper")
@@ -599,8 +668,8 @@ private fun AmountDisplaySection(
                     modifier = Modifier.testTag("add_account_from_transaction")
                 ) {
                     Text(
-                        text = "Add account",
-                        color = PrimaryTeal,
+                        text = stringResource(R.string.accounts_action_add),
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -629,21 +698,33 @@ private fun CategorySection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = if (type == TransactionFormType.EXPENSE) "Category (required)" else "Category (optional)",
-            color = PrimaryText,
+            text = stringResource(
+                if (type == TransactionFormType.EXPENSE) {
+                    R.string.add_transaction_category_required_label
+                } else {
+                    R.string.add_transaction_category_optional_label
+                }
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
         if (isLoading && categories.isEmpty()) {
-            Text("Loading categories…", color = SecondaryText, style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.add_transaction_loading_categories),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
         } else if (categories.isEmpty()) {
             Text(
-                text = if (type == TransactionFormType.EXPENSE) {
-                    "No expense categories available."
-                } else {
-                    "No income categories available."
-                },
-                color = SecondaryText,
+                text = stringResource(
+                    if (type == TransactionFormType.EXPENSE) {
+                        R.string.add_transaction_no_expense_categories
+                    } else {
+                        R.string.add_transaction_no_income_categories
+                    }
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp
             )
         } else {
@@ -661,8 +742,19 @@ private fun CategorySection(
                             .testTag("transaction_category_${category.id}")
                             .clickable { onSelected(if (selected) null else category.id) },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selected) SelectedCategoryBg else WhiteSurface,
-                        border = BorderStroke(1.dp, if (selected) PrimaryTeal else BorderColor)
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        )
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -673,13 +765,21 @@ private fun CategorySection(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .background(
-                                        color = if (selected) PrimaryTeal else SecondaryText,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         shape = CircleShape
                                     )
                             )
                             Text(
                                 text = category.name,
-                                color = if (selected) PrimaryTeal else PrimaryText,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                             )
@@ -688,7 +788,9 @@ private fun CategorySection(
                 }
             }
         }
-        if (observationError != null) ObservationMessage("Categories could not be loaded.", onRetry)
+        if (observationError != null) {
+            ObservationMessage(stringResource(R.string.add_transaction_error_load_categories), onRetry)
+        }
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -711,21 +813,21 @@ private fun AccountSelectionSection(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = WhiteSurface,
-        border = BorderStroke(1.dp, BorderColor)
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(4.dp)) {
             if (isTransfer) {
                 AccountFieldRow(
-                    label = "From account",
+                    label = stringResource(R.string.transaction_detail_from_account_label),
                     account = sourceAccount,
                     error = sourceAccountError,
                     pickerTestTag = "transaction_source_account_picker",
                     onClick = { onPickAccount(AccountPickerTarget.SOURCE) }
                 )
-                HorizontalDivider(color = BorderColor)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 AccountFieldRow(
-                    label = "To account",
+                    label = stringResource(R.string.transaction_detail_to_account_label),
                     account = destinationAccount,
                     error = destinationAccountError,
                     pickerTestTag = "transaction_destination_account_picker",
@@ -743,7 +845,13 @@ private fun AccountSelectionSection(
                     sourceAccountError
                 }
                 AccountFieldRow(
-                    label = if (type == TransactionFormType.INCOME) "To account" else "From account",
+                    label = stringResource(
+                        if (type == TransactionFormType.INCOME) {
+                            R.string.transaction_detail_to_account_label
+                        } else {
+                            R.string.transaction_detail_from_account_label
+                        }
+                    ),
                     account = selectedAccount,
                     error = accountError,
                     pickerTestTag = "transaction_account_picker",
@@ -777,8 +885,8 @@ private fun DateAndNoteSection(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = WhiteSurface,
-        border = BorderStroke(1.dp, BorderColor)
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(4.dp)) {
             Row(
@@ -788,11 +896,21 @@ private fun DateAndNoteSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Date", color = SecondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text(today, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.add_transaction_date_label),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    today,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
-            HorizontalDivider(color = BorderColor)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             OutlinedTextField(
                 value = noteText,
@@ -801,14 +919,19 @@ private fun DateAndNoteSection(
                     .fillMaxWidth()
                     .testTag("transaction_note")
                     .onFocusChanged { onNoteFocusChanged(it.isFocused) },
-                label = { Text("Note (optional)", color = SecondaryText) },
+                label = {
+                    Text(
+                        stringResource(R.string.add_transaction_note_label),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedTextColor = PrimaryText,
-                    unfocusedTextColor = PrimaryText,
-                    cursorColor = PrimaryTeal
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    cursorColor = MaterialTheme.colorScheme.primary
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onClearFocus() })
@@ -835,30 +958,52 @@ private fun AccountFieldRow(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(label, color = SecondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false),
+                    horizontalAlignment = Alignment.End
+                ) {
                     Text(
-                        text = account?.name ?: "Select account",
-                        color = if (account != null) PrimaryText else SecondaryText,
+                        text = account?.name
+                            ?: stringResource(R.string.add_transaction_select_account_placeholder),
+                        color = if (account != null) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (account != null) {
                         Text(
-                            text = "${account.type.name} · ${account.currencyCode}",
-                            color = SecondaryText,
-                            fontSize = 11.sp
+                            text = stringResource(
+                                R.string.add_transaction_account_meta,
+                                stringResource(account.type.labelRes()),
+                                ltrIsolate(account.currencyCode)
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                Text("⌄", color = SecondaryText, fontSize = 14.sp)
+                Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             }
         }
         if (error != null) {
@@ -881,8 +1026,8 @@ private fun NumericInputRowCard(
 ) {
     val borderColor = when {
         error != null -> MaterialTheme.colorScheme.error
-        isActive -> PrimaryTeal
-        else -> BorderColor
+        isActive -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outlineVariant
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(
@@ -892,7 +1037,7 @@ private fun NumericInputRowCard(
                 .testTag(fieldTestTag)
                 .clickable(role = Role.Button, onClick = onClick),
             shape = RoundedCornerShape(16.dp),
-            color = WhiteSurface,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(if (isActive || error != null) 1.5.dp else 1.dp, borderColor)
         ) {
             Row(
@@ -902,19 +1047,37 @@ private fun NumericInputRowCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(label, color = SecondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        label,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                     if (helperText != null) {
-                        Text(helperText, color = SecondaryText, fontSize = 11.sp)
+                        Text(
+                            helperText,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
                     }
                 }
                 Text(
                     text = when {
-                        value.isEmpty() -> placeholder
-                        prefix != null -> "$prefix $value"
-                        else -> value
+                        value.isEmpty() -> ltrIsolate(placeholder)
+                        prefix != null -> ltrIsolate("$prefix $value")
+                        else -> ltrIsolate(value)
                     },
-                    color = if (value.isEmpty()) SecondaryText else PrimaryText,
+                    color = if (value.isEmpty()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -933,10 +1096,14 @@ private fun AccountObservationStatus(
     onRetry: () -> Unit
 ) {
     if (isLoading) {
-        Text("Loading accounts…", color = SecondaryText, style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.add_transaction_loading_accounts),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
     if (observationError != null) {
-        ObservationMessage("Accounts could not be loaded.", onRetry)
+        ObservationMessage(stringResource(R.string.add_transaction_error_load_accounts), onRetry)
     }
 }
 
@@ -967,17 +1134,23 @@ private fun AccountSelectionSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(title, color = PrimaryText, style = MaterialTheme.typography.titleLarge)
-            if (observationError != null) ObservationMessage("Accounts could not be loaded.", onRetry)
+            Text(
+                title,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleLarge
+            )
+            if (observationError != null) {
+                ObservationMessage(stringResource(R.string.add_transaction_error_load_accounts), onRetry)
+            }
             when {
                 isLoading && accounts.isEmpty() -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text("Loading accounts…")
+                        Text(stringResource(R.string.add_transaction_loading_accounts))
                     }
                 }
-                accounts.isEmpty() -> Text("No active accounts. Add an account before recording a transaction.")
+                accounts.isEmpty() -> Text(stringResource(R.string.add_transaction_no_active_accounts_sheet))
                 else -> LazyColumn {
                     items(accounts, key = AccountUiModel::id) { account ->
                         val isDisabled = account.id == disabledAccountId
@@ -990,18 +1163,26 @@ private fun AccountSelectionSheet(
                                 .padding(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(account.name, color = PrimaryText, fontWeight = FontWeight.Medium)
                             Text(
-                                text = if (isDisabled) {
-                                    "${account.type.name} · ${account.currencyCode} · Already selected"
-                                } else {
-                                    "${account.type.name} · ${account.currencyCode}"
-                                },
+                                account.name,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (isDisabled) {
+                                        R.string.add_transaction_account_meta_already_selected
+                                    } else {
+                                        R.string.add_transaction_account_meta
+                                    },
+                                    stringResource(account.type.labelRes()),
+                                    ltrIsolate(account.currencyCode)
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = SecondaryText
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        HorizontalDivider(color = BorderColor)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -1016,8 +1197,13 @@ private fun ObservationMessage(message: String, onRetry: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onRetry) { Text("Retry") }
+        Text(
+            message,
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.transactions_action_retry)) }
     }
 }
 
@@ -1037,11 +1223,14 @@ private fun ErrorMessage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
-            if (onDismiss != null) TextButton(onClick = onDismiss) { Text("Dismiss") }
+            if (onDismiss != null) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.transactions_action_dismiss)) }
+            }
         }
     }
 }
 
+@Composable
 private fun TransactionFormValidationError?.fieldError(field: TransactionFormField): String? = when (this) {
     is TransactionFormValidationError.MissingRequiredField -> if (this.field == field) messageForUi() else null
     is TransactionFormValidationError.InvalidDecimal -> if (this.field == field) messageForUi() else null
@@ -1053,33 +1242,59 @@ private fun TransactionFormValidationError?.fieldError(field: TransactionFormFie
     TransactionFormValidationError.SameAccountTransfer, null -> null
 }
 
-private fun TransactionFormValidationError.messageForUi(): String = when (this) {
-    is TransactionFormValidationError.MissingRequiredField -> when (field) {
-        TransactionFormField.TYPE -> "Choose Expense, Income, or Transfer."
-        TransactionFormField.AMOUNT -> "Enter an amount."
-        TransactionFormField.RECEIVED_AMOUNT -> "Enter the received amount."
-        TransactionFormField.REPORTING_RATE -> "Enter the reporting rate."
-        TransactionFormField.TRANSFER_RATE -> "Enter the transfer rate."
-        TransactionFormField.SOURCE_ACCOUNT -> "Choose a source account."
-        TransactionFormField.DESTINATION_ACCOUNT -> "Choose a destination account."
-        TransactionFormField.CATEGORY -> "Choose a category."
+@Composable
+private fun TransactionFormValidationError.messageForUi(): String = stringResource(
+    when (this) {
+        is TransactionFormValidationError.MissingRequiredField -> when (field) {
+            TransactionFormField.TYPE -> R.string.add_transaction_validation_choose_type
+            TransactionFormField.AMOUNT -> R.string.add_transaction_validation_enter_amount
+            TransactionFormField.RECEIVED_AMOUNT ->
+                R.string.add_transaction_validation_enter_received_amount
+            TransactionFormField.REPORTING_RATE ->
+                R.string.add_transaction_validation_enter_reporting_rate
+            TransactionFormField.TRANSFER_RATE ->
+                R.string.add_transaction_validation_enter_transfer_rate
+            TransactionFormField.SOURCE_ACCOUNT ->
+                R.string.add_transaction_validation_choose_source_account
+            TransactionFormField.DESTINATION_ACCOUNT ->
+                R.string.add_transaction_validation_choose_destination_account
+            TransactionFormField.CATEGORY -> R.string.add_transaction_validation_choose_category
+        }
+        is TransactionFormValidationError.InvalidDecimal ->
+            R.string.add_transaction_validation_invalid_decimal
+        is TransactionFormValidationError.NonPositiveAmount ->
+            R.string.add_transaction_validation_non_positive
+        is TransactionFormValidationError.AmountRoundsToZero ->
+            R.string.add_transaction_validation_rounds_to_zero
+        is TransactionFormValidationError.AmountOverflow ->
+            R.string.add_transaction_validation_overflow
+        is TransactionFormValidationError.InvalidRate ->
+            R.string.add_transaction_validation_invalid_rate
+        is TransactionFormValidationError.IrrelevantField ->
+            R.string.add_transaction_validation_irrelevant_field
+        TransactionFormValidationError.SameAccountTransfer ->
+            R.string.add_transaction_validation_same_account
     }
-    is TransactionFormValidationError.InvalidDecimal -> "Enter a valid number."
-    is TransactionFormValidationError.NonPositiveAmount -> "Amount must be greater than zero."
-    is TransactionFormValidationError.AmountRoundsToZero -> "Amount is too small for this currency."
-    is TransactionFormValidationError.AmountOverflow -> "Amount is too large."
-    is TransactionFormValidationError.InvalidRate -> "Enter a valid positive rate with up to 8 decimal places."
-    is TransactionFormValidationError.IrrelevantField -> "Clear this field for the selected transaction type."
-    TransactionFormValidationError.SameAccountTransfer -> "Choose two different accounts."
-}
+)
 
-private fun AddTransactionSubmissionError.messageForUi(): String = when (this) {
-    AddTransactionSubmissionError.DuplicateTransaction -> "This transaction was already saved."
-    AddTransactionSubmissionError.AccountNotFound -> "The selected account is no longer available."
-    AddTransactionSubmissionError.AccountArchived -> "The selected account is archived. Choose another account."
-    AddTransactionSubmissionError.AccountCurrencyMismatch -> "The account currency changed. Review the amount."
-    AddTransactionSubmissionError.CategoryNotFound -> "The selected category is no longer available."
-    AddTransactionSubmissionError.CategoryArchived -> "The selected category is archived. Choose another category."
-    AddTransactionSubmissionError.CategoryTypeMismatch -> "Choose a category for this transaction type."
-    AddTransactionSubmissionError.Unexpected -> "Could not save the transaction. Try again."
-}
+@Composable
+private fun AddTransactionSubmissionError.messageForUi(): String = stringResource(
+    when (this) {
+        AddTransactionSubmissionError.DuplicateTransaction ->
+            R.string.add_transaction_error_duplicate
+        AddTransactionSubmissionError.AccountNotFound ->
+            R.string.add_transaction_error_account_not_found
+        AddTransactionSubmissionError.AccountArchived ->
+            R.string.add_transaction_error_account_archived
+        AddTransactionSubmissionError.AccountCurrencyMismatch ->
+            R.string.add_transaction_error_account_currency_mismatch
+        AddTransactionSubmissionError.CategoryNotFound ->
+            R.string.add_transaction_error_category_not_found
+        AddTransactionSubmissionError.CategoryArchived ->
+            R.string.add_transaction_error_category_archived
+        AddTransactionSubmissionError.CategoryTypeMismatch ->
+            R.string.add_transaction_error_category_type_mismatch
+        AddTransactionSubmissionError.Unexpected ->
+            R.string.add_transaction_error_submit_unexpected
+    }
+)

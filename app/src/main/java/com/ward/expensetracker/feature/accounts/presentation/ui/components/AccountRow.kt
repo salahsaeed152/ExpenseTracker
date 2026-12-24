@@ -31,7 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
-import java.util.Locale
+import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
+import com.ward.expensetracker.feature.accounts.presentation.ui.ltrIsolate
 
 @Composable
 fun AccountRow(
@@ -49,6 +50,10 @@ fun AccountRow(
         R.string.accounts_action_set_opening_balance_cd,
         account.name
     )
+    val moreActionsCd = stringResource(R.string.accounts_action_more_cd, account.name)
+    val renameCd = stringResource(R.string.accounts_action_rename_cd, account.name)
+    val archiveCd = stringResource(R.string.accounts_action_archive_cd, account.name)
+    val accountTypeLabel = stringResource(account.type.labelRes())
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -75,14 +80,17 @@ fun AccountRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${account.type.name.lowercase().replaceFirstChar { it.titlecase(Locale.ROOT) }} · ${account.currencyCode}",
+                    text = "$accountTypeLabel · ${ltrIsolate(account.currencyCode)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 account.currentBalanceDisplay?.let { balanceDisplay ->
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.accounts_balance_label, balanceDisplay),
+                        text = stringResource(
+                            R.string.accounts_balance_label,
+                            ltrIsolate(balanceDisplay)
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -92,7 +100,7 @@ fun AccountRow(
                     Text(
                         text = stringResource(
                             R.string.accounts_opening_balance_label,
-                            openingBalanceDisplay
+                            ltrIsolate(openingBalanceDisplay)
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -110,10 +118,10 @@ fun AccountRow(
                         .padding(end = 8.dp)
                         .testTag("account_more_button_${account.id}")
                         .semantics {
-                            contentDescription = "More actions for ${account.name}"
+                            contentDescription = moreActionsCd
                         }
                 ) {
-                    Text("More")
+                    Text(stringResource(R.string.accounts_action_more))
                 }
                 DropdownMenu(
                     expanded = actionsExpanded,
@@ -134,23 +142,23 @@ fun AccountRow(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Rename") },
+                        text = { Text(stringResource(R.string.accounts_action_rename)) },
                         onClick = {
                             actionsExpanded = false
                             onRename(account)
                         },
                         modifier = Modifier.semantics {
-                            contentDescription = "Rename ${account.name}"
+                            contentDescription = renameCd
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Archive") },
+                        text = { Text(stringResource(R.string.accounts_action_archive)) },
                         onClick = {
                             actionsExpanded = false
                             onArchive(account)
                         },
                         modifier = Modifier.semantics {
-                            contentDescription = "Archive ${account.name}"
+                            contentDescription = archiveCd
                         }
                     )
                 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.ward.expensetracker.R
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsMutationError
@@ -53,11 +55,12 @@ fun AddAccountBottomSheet(
     onCreateAccount: (String, AccountType, Currency, () -> Unit) -> Unit,
     onDismissMutationError: () -> Unit,
     onDismiss: () -> Unit,
-    onCreated: () -> Unit
+    onCreated: () -> Unit,
+    initialCurrency: Currency = Currency.EGP
 ) {
     var name by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf<AccountType?>(null) }
-    var selectedCurrency by remember { mutableStateOf(Currency.EGP) }
+    var selectedCurrency by remember { mutableStateOf(initialCurrency) }
     var typeMenuExpanded by remember { mutableStateOf(false) }
     var currencyMenuExpanded by remember { mutableStateOf(false) }
     val isMutationActive = uiState.activeOperation != null
@@ -95,7 +98,7 @@ fun AddAccountBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Add account",
+                text = stringResource(R.string.accounts_action_add),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -104,12 +107,12 @@ fun AddAccountBottomSheet(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Account name (required)") },
+                label = { Text(stringResource(R.string.accounts_field_name_required_label)) },
                 singleLine = true,
                 isError = name.isNotEmpty() && trimmedName.isEmpty(),
                 supportingText = {
                     if (name.isNotEmpty() && trimmedName.isEmpty()) {
-                        Text("Enter an account name.")
+                        Text(stringResource(R.string.accounts_field_name_empty_error))
                     }
                 },
                 keyboardOptions = KeyboardOptions(
@@ -120,16 +123,17 @@ fun AddAccountBottomSheet(
                 keyboardActions = KeyboardActions(onDone = { submit() })
             )
 
+            val typePlaceholder = stringResource(R.string.accounts_field_type_placeholder)
             SelectionMenu(
-                label = "Account type (required)",
-                selectedLabel = selectedType?.name ?: "Choose account type",
+                label = stringResource(R.string.accounts_field_type_required_label),
+                selectedLabel = selectedType?.let { stringResource(it.labelRes()) } ?: typePlaceholder,
                 expanded = typeMenuExpanded,
                 onExpandedChange = { typeMenuExpanded = it },
-                contentDescription = "Choose account type"
+                contentDescription = typePlaceholder
             ) {
                 AccountType.entries.forEach { type ->
                     DropdownMenuItem(
-                        text = { Text(type.name) },
+                        text = { Text(stringResource(type.labelRes())) },
                         onClick = {
                             selectedType = type
                             typeMenuExpanded = false
@@ -140,15 +144,15 @@ fun AddAccountBottomSheet(
             }
 
             SelectionMenu(
-                label = "Currency",
-                selectedLabel = selectedCurrency.name,
+                label = stringResource(R.string.accounts_field_currency_label),
+                selectedLabel = ltrIsolate(selectedCurrency.name),
                 expanded = currencyMenuExpanded,
                 onExpandedChange = { currencyMenuExpanded = it },
-                contentDescription = "Choose account currency"
+                contentDescription = stringResource(R.string.accounts_field_currency_cd)
             ) {
                 Currency.entries.forEach { currency ->
                     DropdownMenuItem(
-                        text = { Text(currency.name) },
+                        text = { Text(ltrIsolate(currency.name)) },
                         onClick = {
                             selectedCurrency = currency
                             currencyMenuExpanded = false
@@ -170,14 +174,22 @@ fun AddAccountBottomSheet(
                     onClick = onDismiss,
                     enabled = !isMutationActive
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.accounts_action_cancel))
                 }
                 Button(
                     onClick = { submit() },
                     enabled = isFormValid && !isMutationActive,
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
-                    Text(if (isMutationActive) "Creating…" else "Create account")
+                    Text(
+                        stringResource(
+                            if (isMutationActive) {
+                                R.string.accounts_action_creating
+                            } else {
+                                R.string.accounts_action_create
+                            }
+                        )
+                    )
                 }
             }
         }
@@ -238,18 +250,15 @@ private fun MutationErrorMessage(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = when (error) {
-                AccountsMutationError.DuplicateAccount -> "This account already exists."
-                AccountsMutationError.AccountNotFound -> "This account is no longer available."
-                AccountsMutationError.AccountAlreadyArchived -> "This account is already archived."
-                AccountsMutationError.Unexpected -> "Couldn't create the account."
-            },
+            text = stringResource(
+                error.messageRes(unexpectedRes = R.string.accounts_error_create_unexpected)
+            ),
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium
         )
         TextButton(onClick = onDismiss) {
-            Text("Dismiss error")
+            Text(stringResource(R.string.accounts_action_dismiss_error))
         }
     }
 }

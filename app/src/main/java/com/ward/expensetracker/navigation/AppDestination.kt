@@ -10,6 +10,7 @@ object AppRoutes {
     const val ACCOUNTS = "accounts"
     const val ADD_TRANSACTION = "add_transaction"
     const val ACCOUNT_LEDGER = "account_ledger"
+    const val SETTINGS = "settings"
 }
 
 enum class TopLevelDestination(

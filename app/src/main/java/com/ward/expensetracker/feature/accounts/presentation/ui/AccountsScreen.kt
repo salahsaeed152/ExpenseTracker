@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsViewModel
 
@@ -19,6 +20,7 @@ fun AccountsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var isAddAccountSheetVisible by remember { mutableStateOf(false) }
+    var addAccountInitialCurrency by remember { mutableStateOf<Currency?>(null) }
     var accountForOpeningBalance by remember { mutableStateOf<AccountUiModel?>(null) }
     var accountToRename by remember { mutableStateOf<AccountUiModel?>(null) }
     var accountToArchive by remember { mutableStateOf<AccountUiModel?>(null) }
@@ -29,6 +31,7 @@ fun AccountsScreen(
         showBackButton = showBackButton,
         onAddAccount = {
             viewModel.clearMutationError()
+            addAccountInitialCurrency = uiState.defaultCurrency
             isAddAccountSheetVisible = true
         },
         onAccountSelected = onAccountSelected,
@@ -55,6 +58,7 @@ fun AccountsScreen(
     if (isAddAccountSheetVisible) {
         AddAccountBottomSheet(
             uiState = uiState,
+            initialCurrency = addAccountInitialCurrency ?: uiState.defaultCurrency,
             onCreateAccount = { name, type, currency, onSuccess ->
                 viewModel.createAccount(name, type, currency, onSuccess)
             },
@@ -62,8 +66,12 @@ fun AccountsScreen(
             onDismiss = {
                 viewModel.clearMutationError()
                 isAddAccountSheetVisible = false
+                addAccountInitialCurrency = null
             },
-            onCreated = { isAddAccountSheetVisible = false }
+            onCreated = {
+                isAddAccountSheetVisible = false
+                addAccountInitialCurrency = null
+            }
         )
     }
 

@@ -29,6 +29,9 @@ import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveActiveAcco
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllOpeningBalancesUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.UpdateAccountNameUseCase
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.settings.domain.model.AppPreferences
+import com.ward.expensetracker.feature.settings.domain.model.AppThemeMode
+import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionRepository
 import java.math.BigDecimal
 import java.time.Instant
@@ -62,6 +65,7 @@ class AccountsViewModelTest {
     private lateinit var accountRepository: FakeAccountRepository
     private lateinit var transactionRepository: FakeTransactionRepository
     private lateinit var openingBalanceRepository: FakeOpeningBalanceRepository
+    private lateinit var preferencesRepository: FakePreferencesRepository
 
     @Before
     fun setUp() {
@@ -70,6 +74,7 @@ class AccountsViewModelTest {
         accountRepository = FakeAccountRepository()
         transactionRepository = FakeTransactionRepository()
         openingBalanceRepository = FakeOpeningBalanceRepository()
+        preferencesRepository = FakePreferencesRepository()
     }
 
     @After
@@ -861,7 +866,8 @@ class AccountsViewModelTest {
         createAccountUseCase = CreateAccountUseCase(accountRepository),
         updateAccountNameUseCase = UpdateAccountNameUseCase(accountRepository),
         archiveAccountUseCase = ArchiveAccountUseCase(accountRepository),
-        createOpeningBalanceUseCase = CreateOpeningBalanceUseCase(openingBalanceRepository)
+        createOpeningBalanceUseCase = CreateOpeningBalanceUseCase(openingBalanceRepository),
+        preferencesRepository = preferencesRepository
     )
 
     private fun account(
@@ -1025,6 +1031,88 @@ class AccountsViewModelTest {
             createGate?.await()
             createdEntries.add(openingBalance)
         }
+    }
+
+    @Test
+    fun defaultsToEgpCurrencyBeforePreferencesEmit() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+
+        assertEquals(Currency.EGP, viewModel.uiState.value.defaultCurrency)
+    }
+
+    @Test
+    fun updatesDefaultCurrencyWhenPreferencesEmitAndChange() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+
+        preferencesRepository.preferencesFlow.emit(AppPreferences(defaultCurrency = Currency.SAR))
+        runCurrent()
+        assertEquals(Currency.SAR, viewModel.uiState.value.defaultCurrency)
+
+        preferencesRepository.preferencesFlow.emit(AppPreferences(defaultCurrency = Currency.USD))
+        runCurrent()
+        assertEquals(Currency.USD, viewModel.uiState.value.defaultCurrency)
+    }
+
+    @Test
+    fun preferenceObservationFailureDoesNotBreakAccountObservationOrLoadingState() =
+        runTest(dispatcher) {
+            preferencesRepository.overrideFlow = flow { throw RuntimeException("prefs failed") }
+            val viewModel = viewModel()
+            runCurrent()
+
+            accountRepository.activeAccounts.emit(listOf(account("cash", Currency.EGP)))
+            emitAllBalancesStreams(
+                allAccounts = listOf(account("cash", Currency.EGP)),
+                transactions = emptyList(),
+                openingBalances = emptyList()
+            )
+            runCurrent()
+
+            assertEquals(Currency.EGP, viewModel.uiState.value.defaultCurrency)
+            assertEquals(false, viewModel.uiState.value.isLoading)
+            assertEquals(true, viewModel.uiState.value.hasObservedAccounts)
+            assertNull(viewModel.uiState.value.observationError)
+            assertEquals(listOf("cash"), viewModel.uiState.value.accounts.map { it.id })
+        }
+
+    @Test
+    fun changingDefaultCurrencyDoesNotAlterExistingAccountsOrExplicitAccountCreation() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            runCurrent()
+
+            val existingAccount = account("cash", Currency.EGP)
+            accountRepository.activeAccounts.emit(listOf(existingAccount))
+            emitAllBalancesStreams(
+                allAccounts = listOf(existingAccount),
+                transactions = emptyList(),
+                openingBalances = emptyList()
+            )
+            preferencesRepository.preferencesFlow.emit(AppPreferences(defaultCurrency = Currency.USD))
+            runCurrent()
+
+            assertEquals(Currency.USD, viewModel.uiState.value.defaultCurrency)
+            assertEquals("EGP", viewModel.uiState.value.accounts.single().currencyCode)
+            assertEquals("0.00 EGP", viewModel.uiState.value.accounts.single().currentBalanceDisplay)
+
+            viewModel.createAccount("Riyadh Wallet", AccountType.CASH, Currency.SAR)
+            advanceUntilIdle()
+
+            assertEquals(Currency.SAR, accountRepository.createdAccount?.currency)
+        }
+
+    private class FakePreferencesRepository : PreferencesRepository {
+        val preferencesFlow = MutableSharedFlow<AppPreferences>(extraBufferCapacity = 4)
+        var overrideFlow: Flow<AppPreferences>? = null
+
+        override val preferences: Flow<AppPreferences>
+            get() = overrideFlow ?: preferencesFlow
+
+        override suspend fun updateThemeMode(mode: AppThemeMode) = Unit
+
+        override suspend fun updateDefaultCurrency(currency: Currency) = Unit
     }
 
     private companion object {

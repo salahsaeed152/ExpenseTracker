@@ -9,23 +9,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val KeypadKeyBackground = Color(0xFFF1F4F3)
-private val KeypadKeyText = Color(0xFF181C1C)
+import com.ward.expensetracker.R
 
 sealed interface NumericKeypadKey {
     data class Digit(val digit: Char) : NumericKeypadKey
@@ -86,24 +88,26 @@ fun NumericKeypad(
         )
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("numeric_keypad"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        rows.forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                row.forEach { key ->
-                    KeypadButton(
-                        key = key,
-                        enabled = enabled,
-                        onClick = { onKeyPressed(key) },
-                        modifier = Modifier.weight(1f)
-                    )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag("numeric_keypad"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    row.forEach { key ->
+                        KeypadButton(
+                            key = key,
+                            enabled = enabled,
+                            onClick = { onKeyPressed(key) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -123,8 +127,16 @@ private fun KeypadButton(
             "keypad_key_${key.digit}",
             key.digit.toString()
         )
-        NumericKeypadKey.Decimal -> Triple(".", "keypad_key_dot", "Decimal point")
-        NumericKeypadKey.Backspace -> Triple("⌫", "keypad_key_backspace", "Backspace")
+        NumericKeypadKey.Decimal -> Triple(
+            ".",
+            "keypad_key_dot",
+            stringResource(R.string.keypad_decimal_cd)
+        )
+        NumericKeypadKey.Backspace -> Triple(
+            "⌫",
+            "keypad_key_backspace",
+            stringResource(R.string.keypad_backspace_cd)
+        )
     }
 
     Box(
@@ -132,7 +144,7 @@ private fun KeypadButton(
             .height(48.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(16.dp))
-            .background(KeypadKeyBackground)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .testTag(tag)
             .semantics { contentDescription = description }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -140,7 +152,7 @@ private fun KeypadButton(
     ) {
         Text(
             text = label,
-            color = KeypadKeyText,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold
         )

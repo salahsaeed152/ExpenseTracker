@@ -156,11 +156,11 @@ private fun AccountsHeader(
     ) {
         if (showBackButton) {
             TextButton(onClick = onBack) {
-                Text("Back")
+                Text(stringResource(R.string.account_ledger_action_back))
             }
         }
         Text(
-            text = "Accounts",
+            text = stringResource(R.string.nav_accounts),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground
@@ -170,12 +170,13 @@ private fun AccountsHeader(
 
 @Composable
 private fun InitialLoadingState() {
+    val loadingCd = stringResource(R.string.accounts_loading_cd)
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = "Loading accounts" },
+            modifier = Modifier.semantics { contentDescription = loadingCd },
             color = MaterialTheme.colorScheme.primary
         )
     }
@@ -195,7 +196,7 @@ private fun InitialObservationErrorState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = observationErrorMessage(error),
+            text = stringResource(error.messageRes()),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -220,7 +221,7 @@ private fun ObservationUnavailableState() {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Account data is unavailable.",
+            text = stringResource(R.string.accounts_data_unavailable),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -237,19 +238,19 @@ private fun EmptyAccountsState(onAddAccount: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "No accounts yet",
+            text = stringResource(R.string.accounts_empty_title),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Add an account to keep your money organized.",
+            text = stringResource(R.string.accounts_empty_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onAddAccount) {
-            Text("Add account")
+            Text(stringResource(R.string.accounts_action_add))
         }
     }
 }
@@ -275,10 +276,11 @@ private fun AccountsListState(
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (isLoading) {
+            val loadingCd = stringResource(R.string.accounts_loading_cd)
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { contentDescription = "Loading accounts" },
+                    .semantics { contentDescription = loadingCd },
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
@@ -286,7 +288,7 @@ private fun AccountsListState(
 
         observationError?.let {
             ObservationErrorBanner(
-                message = observationErrorMessage(it),
+                message = stringResource(it.messageRes()),
                 onRetry = onRetryObservation,
                 onDismiss = onDismissObservationError
             )
@@ -315,7 +317,7 @@ private fun AccountsListState(
             horizontalArrangement = Arrangement.End
         ) {
             TextButton(onClick = onAddAccount) {
-                Text("Add account")
+                Text(stringResource(R.string.accounts_action_add))
             }
         }
 
@@ -360,7 +362,7 @@ private fun MutationErrorBanner(
     onDismiss: () -> Unit
 ) {
     StatusBanner(
-        message = mutationErrorMessage(error),
+        message = stringResource(error.messageRes()),
         containerColor = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
         onRetry = null,
@@ -409,13 +411,3 @@ private fun StatusBanner(
     }
 }
 
-private fun observationErrorMessage(error: AccountsObservationError): String = when (error) {
-    AccountsObservationError.Unexpected -> "Couldn't load accounts."
-}
-
-private fun mutationErrorMessage(error: AccountsMutationError): String = when (error) {
-    AccountsMutationError.DuplicateAccount -> "This account already exists."
-    AccountsMutationError.AccountNotFound -> "This account is no longer available."
-    AccountsMutationError.AccountAlreadyArchived -> "This account is already archived."
-    AccountsMutationError.Unexpected -> "Couldn't complete the account action."
-}

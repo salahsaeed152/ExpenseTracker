@@ -279,7 +279,7 @@ private fun AccountLedgerHeader(
     onBack: () -> Unit
 ) {
     val titleText = if (accountName != null && currencyCode != null) {
-        "$accountName · $currencyCode"
+        "$accountName · ${ltrIsolate(currencyCode)}"
     } else {
         accountName ?: stringResource(R.string.account_ledger_title)
     }
@@ -335,7 +335,8 @@ private fun AccountLedgerSummaryCard(uiState: AccountLedgerUiState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = uiState.currentBalanceDisplay ?: stringResource(R.string.account_ledger_balance_unavailable),
+                text = uiState.currentBalanceDisplay?.let(::ltrIsolate)
+                    ?: stringResource(R.string.account_ledger_balance_unavailable),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -344,7 +345,10 @@ private fun AccountLedgerSummaryCard(uiState: AccountLedgerUiState) {
             uiState.openingBalanceSummary?.let { summary ->
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = stringResource(R.string.account_ledger_opening_summary_label, summary.formattedAmount),
+                    text = stringResource(
+                        R.string.account_ledger_opening_summary_label,
+                        ltrIsolate(summary.formattedAmount)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("account_ledger_opening_summary_text")
@@ -561,7 +565,7 @@ private fun AccountLedgerFullErrorState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = observationErrorMessage(error),
+            text = stringResource(observationErrorMessageRes(error)),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
@@ -625,10 +629,10 @@ private fun LedgerStatusBanner(
     }
 }
 
-private fun observationErrorMessage(error: AccountLedgerObservationError): String = when (error) {
-    AccountLedgerObservationError.Unexpected -> "Couldn't load account ledger."
-    AccountLedgerObservationError.InconsistentTransferFee -> "Ledger data consistency error detected."
-    AccountLedgerObservationError.CalculationFailed -> "Couldn't calculate account balances."
+private fun observationErrorMessageRes(error: AccountLedgerObservationError): Int = when (error) {
+    AccountLedgerObservationError.Unexpected -> R.string.account_ledger_error_load
+    AccountLedgerObservationError.InconsistentTransferFee -> R.string.account_ledger_error_inconsistent_fee
+    AccountLedgerObservationError.CalculationFailed -> R.string.account_ledger_error_calculation_failed
 }
 
 @Composable

@@ -1,9 +1,11 @@
 package com.ward.expensetracker.feature.accounts.presentation.viewmodel
 
+import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 
 data class AccountsUiState(
     val accounts: List<AccountUiModel> = emptyList(),
+    val defaultCurrency: Currency = Currency.EGP,
     val isLoading: Boolean = true,
     val hasObservedAccounts: Boolean = false,
     val hasObservedBalances: Boolean = false,

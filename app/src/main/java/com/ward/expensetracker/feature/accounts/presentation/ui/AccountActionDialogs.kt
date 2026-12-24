@@ -66,21 +66,23 @@ fun RenameAccountDialog(
         onUpdateName(account.id, trimmedName, onUpdated)
     }
 
+    val saveNameCd = stringResource(R.string.accounts_dialog_rename_save_cd, account.name)
+
     AlertDialog(
         onDismissRequest = { if (!isMutationActive) onDismiss() },
-        title = { Text("Rename account") },
+        title = { Text(stringResource(R.string.accounts_dialog_rename_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Account name") },
+                    label = { Text(stringResource(R.string.accounts_field_name_label)) },
                     singleLine = true,
                     isError = name.isNotEmpty() && !isNameValid,
                     supportingText = {
                         if (name.isNotEmpty() && !isNameValid) {
-                            Text("Enter an account name.")
+                            Text(stringResource(R.string.accounts_field_name_empty_error))
                         }
                     },
                     keyboardOptions = KeyboardOptions(
@@ -100,15 +102,23 @@ fun RenameAccountDialog(
                 onClick = { submit() },
                 enabled = isNameValid && !isMutationActive,
                 modifier = Modifier.semantics {
-                    contentDescription = "Save name for ${account.name}"
+                    contentDescription = saveNameCd
                 }
             ) {
-                Text(if (isMutationActive) "Saving…" else "Save")
+                Text(
+                    stringResource(
+                        if (isMutationActive) {
+                            R.string.accounts_action_saving
+                        } else {
+                            R.string.accounts_action_save
+                        }
+                    )
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isMutationActive) {
-                Text("Cancel")
+                Text(stringResource(R.string.accounts_action_cancel))
             }
         }
     )
@@ -125,12 +135,14 @@ fun ArchiveAccountDialog(
 ) {
     val isMutationActive = uiState.activeOperation != null
 
+    val confirmArchiveCd = stringResource(R.string.accounts_dialog_archive_confirm_cd, account.name)
+
     AlertDialog(
         onDismissRequest = { if (!isMutationActive) onDismiss() },
-        title = { Text("Archive account?") },
+        title = { Text(stringResource(R.string.accounts_dialog_archive_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${account.name} will be removed from your active accounts.")
+                Text(stringResource(R.string.accounts_dialog_archive_message, account.name))
                 uiState.mutationError?.let { error ->
                     MutationErrorText(error, onDismissMutationError)
                 }
@@ -141,15 +153,23 @@ fun ArchiveAccountDialog(
                 onClick = { onArchive(account.id, onArchived) },
                 enabled = !isMutationActive,
                 modifier = Modifier.semantics {
-                    contentDescription = "Confirm archive for ${account.name}"
+                    contentDescription = confirmArchiveCd
                 }
             ) {
-                Text(if (isMutationActive) "Archiving…" else "Archive")
+                Text(
+                    stringResource(
+                        if (isMutationActive) {
+                            R.string.accounts_action_archiving
+                        } else {
+                            R.string.accounts_action_archive
+                        }
+                    )
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isMutationActive) {
-                Text("Cancel")
+                Text(stringResource(R.string.accounts_action_cancel))
             }
         }
     )
@@ -224,7 +244,7 @@ fun SetOpeningBalanceDialog(
                     label = { Text(stringResource(R.string.opening_balance_amount_label)) },
                     suffix = {
                         Text(
-                            text = account.currencyCode,
+                            text = ltrIsolate(account.currencyCode),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -309,7 +329,7 @@ private fun MutationErrorText(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = error.message(),
+            text = stringResource(error.messageRes()),
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium
@@ -318,7 +338,7 @@ private fun MutationErrorText(
             onClick = onDismiss,
             modifier = Modifier.padding(start = 4.dp)
         ) {
-            Text("Dismiss")
+            Text(stringResource(R.string.accounts_action_dismiss))
         }
     }
 }
@@ -348,13 +368,6 @@ private fun OpeningBalanceMutationErrorText(
             Text(stringResource(R.string.accounts_action_dismiss))
         }
     }
-}
-
-private fun AccountsMutationError.message(): String = when (this) {
-    AccountsMutationError.DuplicateAccount -> "This account already exists."
-    AccountsMutationError.AccountNotFound -> "This account is no longer available."
-    AccountsMutationError.AccountAlreadyArchived -> "This account is already archived."
-    AccountsMutationError.Unexpected -> "Couldn't complete the account action."
 }
 
 @Composable

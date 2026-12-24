@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
+import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeCurrencyTotalUiModel
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeObservationError
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionAccountLabel
@@ -59,10 +62,11 @@ import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransacti
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionTitle
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeTransactionType
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeUiState
+import com.ward.expensetracker.ui.theme.AppSize
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.format.FormatStyle
 
 @Composable
 fun HomeContent(
@@ -74,11 +78,16 @@ fun HomeContent(
     onDismissError: () -> Unit,
     onDismissCategoryWarning: () -> Unit,
     onDismissBalancesWarning: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {}
 ) {
-    val dateFormatter = remember {
-        DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
-            .withZone(ZoneId.systemDefault())
+    val locale = LocalLocale.current.platformLocale
+    val zoneId = ZoneId.systemDefault()
+
+    val dateFormatter = remember(locale, zoneId) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(locale)
+            .withZone(zoneId)
     }
 
     Scaffold(
@@ -117,7 +126,7 @@ fun HomeContent(
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     item(key = "header") {
-                        HomeHeader()
+                        HomeHeader(onOpenSettings = onOpenSettings)
                     }
 
                     item(key = "quick_actions") {
@@ -190,20 +199,39 @@ fun HomeContent(
 }
 
 @Composable
-private fun HomeHeader() {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.home_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.home_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun HomeHeader(
+    onOpenSettings: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.home_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.home_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.testTag("home_settings_button")
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = stringResource(R.string.settings_action_open_cd),
+                modifier = Modifier.size(AppSize.IconStandard),
+                tint = MaterialTheme.colorScheme.onBackground
+            )
+        }
     }
 }
 
@@ -475,7 +503,7 @@ private fun HomeAccountCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = formatAccountType(account.type.name),
+                    text = stringResource(account.type.labelRes()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -861,9 +889,6 @@ private fun observationErrorText(error: HomeObservationError): String = when (er
     HomeObservationError.TRANSACTIONS -> stringResource(R.string.home_error_transactions)
     HomeObservationError.ALL -> stringResource(R.string.home_error_title)
 }
-
-private fun formatAccountType(rawType: String): String =
-    rawType.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
 
 private fun formatDate(instant: Instant, formatter: DateTimeFormatter): String =
     formatter.format(instant)

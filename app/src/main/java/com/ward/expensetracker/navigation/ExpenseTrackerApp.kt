@@ -32,6 +32,7 @@ import com.ward.expensetracker.feature.accounts.presentation.ui.AccountsScreen
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsViewModel
 import com.ward.expensetracker.feature.home.presentation.ui.HomeScreen
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeViewModel
+import com.ward.expensetracker.feature.settings.presentation.ui.SettingsScreen
 import com.ward.expensetracker.feature.transactions.presentation.ui.AddTransactionScreen
 import com.ward.expensetracker.feature.transactions.presentation.ui.TransactionsScreen
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionViewModel
@@ -57,6 +58,12 @@ fun ExpenseTrackerApp(
 
     val openAddTransaction: () -> Unit = {
         navController.navigate(AppRoutes.ADD_TRANSACTION) {
+            launchSingleTop = true
+        }
+    }
+
+    val openSettings: () -> Unit = {
+        navController.navigate(AppRoutes.SETTINGS) {
             launchSingleTop = true
         }
     }
@@ -132,6 +139,7 @@ fun ExpenseTrackerApp(
                     onAddTransaction = openAddTransaction,
                     onOpenAccounts = { navigateToTopLevel(AppRoutes.ACCOUNTS) },
                     onOpenTransactions = { navigateToTopLevel(AppRoutes.TRANSACTIONS) },
+                    onOpenSettings = openSettings,
                     modifier = tabContentModifier
                 )
             }
@@ -185,6 +193,26 @@ fun ExpenseTrackerApp(
                     onBack = exitAddTransaction,
                     onSuccess = exitAddTransaction,
                     onAddAccount = { navigateToTopLevel(AppRoutes.ACCOUNTS) }
+                )
+            }
+
+            composable(route = AppRoutes.SETTINGS) {
+                val exitSettings: () -> Unit = {
+                    if (navController.currentDestination?.route == AppRoutes.SETTINGS) {
+                        val popped = navController.popBackStack()
+                        if (!popped) {
+                            navController.navigate(AppRoutes.HOME) {
+                                popUpTo(AppRoutes.SETTINGS) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                }
+                SettingsScreen(
+                    onBackClick = exitSettings,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

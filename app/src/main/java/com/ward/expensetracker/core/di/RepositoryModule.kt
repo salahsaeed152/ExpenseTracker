@@ -6,6 +6,8 @@ import com.ward.expensetracker.feature.accounts.domain.repository.AccountReposit
 import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalanceRepository
 import com.ward.expensetracker.feature.categories.data.repository.RoomCategoryRepository
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
+import com.ward.expensetracker.feature.settings.data.repository.DataStorePreferencesRepository
+import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
 import com.ward.expensetracker.feature.transactions.data.repository.RoomTransactionRepository
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionRepository
 import dagger.Binds
@@ -40,4 +42,10 @@ abstract class RepositoryModule {
     abstract fun bindOpeningBalanceRepository(
         repository: RoomOpeningBalanceRepository
     ): OpeningBalanceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPreferencesRepository(
+        repository: DataStorePreferencesRepository
+    ): PreferencesRepository
 }

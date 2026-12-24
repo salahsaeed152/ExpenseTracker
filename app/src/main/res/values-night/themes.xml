@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Matches TealBackgroundDark in ui/theme/Color.kt -->
+    <style name="Theme.ExpenseTracker" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/app_window_background_dark</item>
+    </style>
+</resources>
