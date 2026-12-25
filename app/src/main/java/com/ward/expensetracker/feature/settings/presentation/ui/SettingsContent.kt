@@ -372,7 +372,10 @@ private fun PreferencesSection(
                                     Text(
                                         text = ltrIsolate(currency.code),
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.semantics {
+                                            contentDescription = currency.code
+                                        }
                                     )
                                 }
                             )
@@ -387,11 +390,10 @@ private fun PreferencesSection(
 @Composable
 private fun AboutSection(versionInfo: AppVersionInfo?) {
     val versionTemplate = stringResource(R.string.settings_about_version_value)
-    val versionText = versionInfo?.let { info ->
-        ltrIsolate(
-            String.format(Locale.ROOT, versionTemplate, info.name, info.code)
-        )
+    val versionRaw = versionInfo?.let { info ->
+        String.format(Locale.ROOT, versionTemplate, info.name, info.code)
     } ?: stringResource(R.string.settings_about_version_unavailable)
+    val versionText = if (versionInfo != null) ltrIsolate(versionRaw) else versionRaw
 
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
         SettingsSectionHeader(title = stringResource(R.string.settings_section_about))
@@ -458,7 +460,9 @@ private fun AboutSection(versionInfo: AppVersionInfo?) {
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag("settings_about_version_value")
+                        modifier = Modifier
+                            .semantics { contentDescription = versionRaw }
+                            .testTag("settings_about_version_value")
                     )
                 }
             }

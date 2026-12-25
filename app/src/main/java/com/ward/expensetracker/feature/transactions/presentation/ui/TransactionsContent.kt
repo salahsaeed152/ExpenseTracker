@@ -51,6 +51,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.formatWholeNumber
+import com.ward.expensetracker.core.presentation.localizedDateFormatter
+import com.ward.expensetracker.core.presentation.localizedTimeFormatter
+import com.ward.expensetracker.core.presentation.ltrIsolate
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryFilter
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryMapper
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryTypeFilter
@@ -78,14 +82,19 @@ fun TransactionsContent(
 ) {
     val locale = LocalLocale.current.platformLocale
     val zoneId = ZoneId.systemDefault()
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-            .withLocale(locale)
+    val dateFormatter = remember(locale, zoneId) {
+        localizedDateFormatter(
+            locale = locale,
+            zoneId = zoneId,
+            style = FormatStyle.LONG
+        )
     }
-    val timeFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-            .withLocale(locale)
-            .withZone(zoneId)
+    val timeFormatter = remember(locale, zoneId) {
+        localizedTimeFormatter(
+            locale = locale,
+            zoneId = zoneId,
+            style = FormatStyle.SHORT
+        )
     }
     val dateGroups = remember(uiState.transactions, zoneId) {
         TransactionHistoryMapper.groupByLocalDate(uiState.transactions, zoneId)
@@ -105,6 +114,7 @@ fun TransactionsContent(
         ) {
             TransactionsHeader(
                 count = uiState.transactions.size,
+                locale = locale,
                 hasObservedTransactions = uiState.hasObservedTransactions,
                 hasActiveFilters = hasActiveFilters,
                 onClearFilters = onClearFilters
@@ -262,10 +272,12 @@ fun TransactionsContent(
 @Composable
 private fun TransactionsHeader(
     count: Int,
+    locale: java.util.Locale,
     hasObservedTransactions: Boolean,
     hasActiveFilters: Boolean,
     onClearFilters: () -> Unit
 ) {
+    val formattedCount = remember(count, locale) { formatWholeNumber(count, locale) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -281,7 +293,7 @@ private fun TransactionsHeader(
             )
             if (hasObservedTransactions) {
                 Text(
-                    text = pluralStringResource(R.plurals.transactions_summary_count, count, count),
+                    text = pluralStringResource(R.plurals.transactions_summary_count, count, formattedCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("transactions_summary_count")
@@ -405,8 +417,16 @@ private fun TransactionsFilterBar(
                         } else {
                             option.name
                         }
+                        val optionDescription = "$optionText · ${option.currency.code}"
                         DropdownMenuItem(
-                            text = { Text("$optionText · ${option.currency.code}") },
+                            text = {
+                                Text(
+                                    text = "$optionText · ${ltrIsolate(option.currency.code)}",
+                                    modifier = Modifier.semantics {
+                                        contentDescription = optionDescription
+                                    }
+                                )
+                            },
                             onClick = {
                                 accountMenuExpanded = false
                                 onAccountFilterSelected(option.id)

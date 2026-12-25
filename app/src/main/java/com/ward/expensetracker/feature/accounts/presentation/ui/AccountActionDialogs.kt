@@ -222,14 +222,19 @@ fun SetOpeningBalanceDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val currencyLabel = accountCurrency?.localizedNameWithCode()
                     ?: ltrIsolate(account.currencyCode)
+                val subtitleText = stringResource(
+                    R.string.opening_balance_dialog_subtitle,
+                    account.name,
+                    currencyLabel
+                )
+                val subtitleCd = remember(subtitleText) {
+                    subtitleText.replace("\u2066", "").replace("\u2069", "")
+                }
                 Text(
-                    text = stringResource(
-                        R.string.opening_balance_dialog_subtitle,
-                        account.name,
-                        currencyLabel
-                    ),
+                    text = subtitleText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { contentDescription = subtitleCd }
                 )
                 OutlinedTextField(
                     value = amountText,
@@ -249,7 +254,10 @@ fun SetOpeningBalanceDialog(
                         Text(
                             text = ltrIsolate(account.currencyCode),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics {
+                                contentDescription = account.currencyCode
+                            }
                         )
                     },
                     singleLine = true,

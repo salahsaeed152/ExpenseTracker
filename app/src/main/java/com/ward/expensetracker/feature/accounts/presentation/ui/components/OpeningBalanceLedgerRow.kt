@@ -12,8 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.MoneyFormatter
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerEntryUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.ltrIsolate
 import com.ward.expensetracker.feature.transactions.presentation.ui.components.StatusBadge
@@ -35,10 +38,16 @@ fun OpeningBalanceLedgerRow(
     timeFormatter: DateTimeFormatter,
     modifier: Modifier = Modifier
 ) {
+    val locale = LocalLocale.current.platformLocale
+    val openingBalanceText = remember(entry.amount, locale) {
+        val prefix = if (entry.amount.minorUnits > 0L) "+" else ""
+        MoneyFormatter.format(entry.amount.minorUnits, entry.amount.currency, locale, prefix = prefix)
+    } ?: entry.formattedAmount
+
     val timeText = timeFormatter.format(entry.entryTimestamp)
     val cd = stringResource(
         R.string.account_ledger_opening_balance_row_cd,
-        entry.formattedAmount,
+        openingBalanceText,
         entry.accountName
     )
 
@@ -89,7 +98,7 @@ fun OpeningBalanceLedgerRow(
             }
 
             Text(
-                text = ltrIsolate(entry.formattedAmount),
+                text = ltrIsolate(openingBalanceText),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = when {

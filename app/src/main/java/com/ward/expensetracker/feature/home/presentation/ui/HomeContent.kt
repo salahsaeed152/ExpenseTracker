@@ -370,7 +370,9 @@ private fun CurrencyTotalsSection(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .semantics { contentDescription = total.currencyCode }
                             )
                         }
                         Text(
@@ -378,7 +380,8 @@ private fun CurrencyTotalsSection(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            maxLines = 1,
+                            modifier = Modifier.semantics { contentDescription = formattedTotal }
                         )
                     }
                     if (index < totals.lastIndex) {
@@ -519,7 +522,9 @@ private fun HomeAccountCard(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .semantics { contentDescription = account.currencyCode }
                     )
                 }
             }
@@ -561,7 +566,9 @@ private fun HomeAccountCard(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("home_account_balance_${account.id}")
+                    modifier = Modifier
+                        .semantics { contentDescription = balanceDisplay }
+                        .testTag("home_account_balance_${account.id}")
                 )
             }
         }
@@ -785,9 +792,14 @@ private fun RecentTransactionRow(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = amountColor,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.semantics { contentDescription = primaryAmountText }
             )
             secondaryAmountText?.let { received ->
+                val secondaryCd = stringResource(
+                    R.string.transactions_transfer_secondary_amount,
+                    received
+                )
                 Text(
                     text = stringResource(
                         R.string.transactions_transfer_secondary_amount,
@@ -795,7 +807,8 @@ private fun RecentTransactionRow(
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.semantics { contentDescription = secondaryCd }
                 )
             }
         }

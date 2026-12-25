@@ -46,8 +46,8 @@
 
     <string name="transactions_title">Transactions</string>
     <plurals name="transactions_summary_count">
-        <item quantity="one">%1$d transaction</item>
-        <item quantity="other">%1$d transactions</item>
+        <item quantity="one">%1$s transaction</item>
+        <item quantity="other">%1$s transactions</item>
     </plurals>
     <string name="transactions_filter_all">All</string>
     <string name="transactions_filter_income">Income</string>

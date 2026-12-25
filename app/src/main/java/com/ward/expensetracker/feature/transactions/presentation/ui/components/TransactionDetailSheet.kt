@@ -41,9 +41,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.MoneyFormatter
+import com.ward.expensetracker.core.presentation.formatExchangeRate
+import com.ward.expensetracker.core.presentation.localizedDateTimeFormatter
 import com.ward.expensetracker.core.presentation.ltrIsolate
 import com.ward.expensetracker.feature.transactions.presentation.model.LinkedTransferFeeStatus
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryItemUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.TransferAccountPerspective
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.TransactionsMutationError
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -62,11 +66,94 @@ fun TransactionDetailSheet(
     onDismissSheet: () -> Unit
 ) {
     val locale = LocalLocale.current.platformLocale
-    val dateTimeFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            .withLocale(locale)
-            .withZone(ZoneId.systemDefault())
+    val zoneId = ZoneId.systemDefault()
+    val dateTimeFormatter = remember(locale, zoneId) {
+        localizedDateTimeFormatter(
+            locale = locale,
+            zoneId = zoneId,
+            dateStyle = FormatStyle.LONG,
+            timeStyle = FormatStyle.SHORT
+        )
     }
+
+    val primaryAmountText = remember(item, locale) {
+        when (item) {
+            is TransactionHistoryItemUiModel.Income -> MoneyFormatter.format(
+                minorUnits = item.amount.minorUnits,
+                currency = item.amount.currency,
+                locale = locale,
+                prefix = "+"
+            )
+            is TransactionHistoryItemUiModel.Expense -> MoneyFormatter.format(
+                minorUnits = item.amount.minorUnits,
+                currency = item.amount.currency,
+                locale = locale,
+                prefix = "-"
+            )
+            is TransactionHistoryItemUiModel.Transfer -> {
+                when (item.accountPerspective) {
+                    TransferAccountPerspective.OUTGOING -> MoneyFormatter.format(
+                        minorUnits = item.sentAmount.minorUnits,
+                        currency = item.sentAmount.currency,
+                        locale = locale,
+                        prefix = "-"
+                    )
+                    TransferAccountPerspective.INCOMING -> MoneyFormatter.format(
+                        minorUnits = item.receivedAmount.minorUnits,
+                        currency = item.receivedAmount.currency,
+                        locale = locale,
+                        prefix = "+"
+                    )
+                    TransferAccountPerspective.GLOBAL -> MoneyFormatter.format(
+                        minorUnits = item.sentAmount.minorUnits,
+                        currency = item.sentAmount.currency,
+                        locale = locale
+                    )
+                }
+            }
+        }
+    } ?: item.primaryAmountDisplay
+
+    val secondaryAmountText = remember(item, locale) {
+        if (item is TransactionHistoryItemUiModel.Transfer && item.isCrossCurrency) {
+            val targetMoney = when (item.accountPerspective) {
+                TransferAccountPerspective.OUTGOING -> item.receivedAmount
+                TransferAccountPerspective.INCOMING -> item.sentAmount
+                TransferAccountPerspective.GLOBAL -> item.receivedAmount
+            }
+            MoneyFormatter.format(
+                minorUnits = targetMoney.minorUnits,
+                currency = targetMoney.currency,
+                locale = locale
+            )
+        } else {
+            null
+        }
+    } ?: item.secondaryAmountDisplay
+
+    val sentAmountText = remember(item, locale) {
+        if (item is TransactionHistoryItemUiModel.Transfer) {
+            MoneyFormatter.format(
+                minorUnits = item.sentAmount.minorUnits,
+                currency = item.sentAmount.currency,
+                locale = locale
+            )
+        } else {
+            null
+        }
+    } ?: (item as? TransactionHistoryItemUiModel.Transfer)?.sentAmountDisplay
+
+    val receivedAmountText = remember(item, locale) {
+        if (item is TransactionHistoryItemUiModel.Transfer) {
+            MoneyFormatter.format(
+                minorUnits = item.receivedAmount.minorUnits,
+                currency = item.receivedAmount.currency,
+                locale = locale
+            )
+        } else {
+            null
+        }
+    } ?: (item as? TransactionHistoryItemUiModel.Transfer)?.receivedAmountDisplay
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { targetValue ->
@@ -131,7 +218,7 @@ fun TransactionDetailSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = ltrIsolate(item.primaryAmountDisplay),
+                        text = ltrIsolate(primaryAmountText),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (item.isExcludedFromCalculations) {
@@ -143,9 +230,12 @@ fun TransactionDetailSheet(
                             TextDecoration.LineThrough
                         } else {
                             TextDecoration.None
+                        },
+                        modifier = Modifier.semantics {
+                            contentDescription = primaryAmountText
                         }
                     )
-                    item.secondaryAmountDisplay?.let { secondary ->
+                    secondaryAmountText?.let { secondary ->
                         Text(
                             text = stringResource(
                                 R.string.transactions_transfer_secondary_amount,
@@ -177,7 +267,7 @@ fun TransactionDetailSheet(
                     is TransactionHistoryItemUiModel.Income -> {
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_amount_label),
-                            value = ltrIsolate(item.primaryAmountDisplay)
+                            value = ltrIsolate(primaryAmountText)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_account_label),
@@ -190,13 +280,14 @@ fun TransactionDetailSheet(
                             )
                         }
                         if (item.amount.currency.code != "EGP") {
+                            val formattedReportingRate = formatExchangeRate(item.reportingRate.egpPerUnit, locale)
                             DetailFieldRow(
                                 label = stringResource(R.string.transaction_detail_reporting_rate_label),
                                 value = ltrIsolate(
                                     stringResource(
                                         R.string.transaction_detail_reporting_rate_value,
                                         item.reportingRate.currency.code,
-                                        item.reportingRate.egpPerUnit.stripTrailingZeros().toPlainString()
+                                        formattedReportingRate
                                     )
                                 )
                             )
@@ -206,7 +297,7 @@ fun TransactionDetailSheet(
                     is TransactionHistoryItemUiModel.Expense -> {
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_amount_label),
-                            value = ltrIsolate(item.primaryAmountDisplay)
+                            value = ltrIsolate(primaryAmountText)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_account_label),
@@ -225,13 +316,14 @@ fun TransactionDetailSheet(
                             )
                         }
                         if (item.amount.currency.code != "EGP") {
+                            val formattedReportingRate = formatExchangeRate(item.reportingRate.egpPerUnit, locale)
                             DetailFieldRow(
                                 label = stringResource(R.string.transaction_detail_reporting_rate_label),
                                 value = ltrIsolate(
                                     stringResource(
                                         R.string.transaction_detail_reporting_rate_value,
                                         item.reportingRate.currency.code,
-                                        item.reportingRate.egpPerUnit.stripTrailingZeros().toPlainString()
+                                        formattedReportingRate
                                     )
                                 )
                             )
@@ -241,11 +333,11 @@ fun TransactionDetailSheet(
                     is TransactionHistoryItemUiModel.Transfer -> {
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_sent_label),
-                            value = ltrIsolate(item.sentAmountDisplay)
+                            value = ltrIsolate(sentAmountText ?: item.sentAmountDisplay)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_received_label),
-                            value = ltrIsolate(item.receivedAmountDisplay)
+                            value = ltrIsolate(receivedAmountText ?: item.receivedAmountDisplay)
                         )
                         DetailFieldRow(
                             label = stringResource(R.string.transaction_detail_from_account_label),
@@ -256,20 +348,27 @@ fun TransactionDetailSheet(
                             value = formatAccountLabel(item.destinationAccount)
                         )
                         item.appliedRate?.let { rate ->
+                            val formattedTransferRate = formatExchangeRate(rate.toPerFrom, locale)
                             DetailFieldRow(
                                 label = stringResource(R.string.transaction_detail_transfer_rate_label),
                                 value = ltrIsolate(
                                     stringResource(
                                         R.string.transaction_detail_transfer_rate_value,
                                         rate.fromCurrency.code,
-                                        rate.toPerFrom.stripTrailingZeros().toPlainString(),
+                                        formattedTransferRate,
                                         rate.toCurrency.code
                                     )
                                 )
                             )
                         }
                         item.linkedFee?.let { linkedFee ->
-                            val isolatedFeeAmount = ltrIsolate(linkedFee.formattedAmount)
+                            val feeAmountFormatted = MoneyFormatter.format(
+                                minorUnits = linkedFee.amount.minorUnits,
+                                currency = linkedFee.amount.currency,
+                                locale = locale,
+                                prefix = "-"
+                            )
+                            val isolatedFeeAmount = ltrIsolate(feeAmountFormatted)
                             val feeText = when (linkedFee.status) {
                                 LinkedTransferFeeStatus.ACTIVE -> stringResource(
                                     R.string.transaction_detail_linked_fee_active,
@@ -400,8 +499,17 @@ private fun TransactionVoidConfirmDialog(
                 )
 
                 if (item is TransactionHistoryItemUiModel.Transfer) {
+                    val locale = LocalLocale.current.platformLocale
                     item.linkedFee?.let { linkedFee ->
-                        val isolatedFeeAmount = ltrIsolate(linkedFee.formattedAmount)
+                        val feeAmountFormatted = remember(linkedFee.amount, locale) {
+                            MoneyFormatter.format(
+                                minorUnits = linkedFee.amount.minorUnits,
+                                currency = linkedFee.amount.currency,
+                                locale = locale,
+                                prefix = "-"
+                            )
+                        }
+                        val isolatedFeeAmount = ltrIsolate(feeAmountFormatted)
                         val feeNotice = when (linkedFee.status) {
                             LinkedTransferFeeStatus.ACTIVE -> stringResource(
                                 R.string.transaction_void_confirm_linked_fee_active,
@@ -528,11 +636,19 @@ private fun DetailFieldRow(
             modifier = Modifier.padding(end = 16.dp)
         )
         Spacer(modifier = Modifier.height(0.dp))
+        val cleanValue = remember(value) {
+            value.replace("\u2066", "").replace("\u2069", "")
+        }
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = if (cleanValue != value) {
+                Modifier.semantics { contentDescription = cleanValue }
+            } else {
+                Modifier
+            }
         )
     }
 }

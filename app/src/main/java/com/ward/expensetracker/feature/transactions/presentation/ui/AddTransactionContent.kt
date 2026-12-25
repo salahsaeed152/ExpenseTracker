@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.formatDisplayNumericText
+import com.ward.expensetracker.core.presentation.localizedDateFormatter
 import com.ward.expensetracker.core.presentation.resolveCategoryName
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.labelRes
@@ -92,7 +94,9 @@ import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTr
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AddTransactionUiState
 import com.ward.expensetracker.feature.transactions.presentation.viewmodel.AmountEntryRequirement
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 private const val AMOUNT_MAX_DECIMAL_PLACES = 2
 private const val RATE_MAX_DECIMAL_PLACES = 8
@@ -588,6 +592,17 @@ private fun AmountDisplaySection(
     fieldTestTag: String,
     onClick: () -> Unit
 ) {
+    val locale = LocalLocale.current.platformLocale
+    val displayAmount = remember(amountText, locale) {
+        val raw = amountText.ifEmpty { "0.00" }
+        formatDisplayNumericText(raw, locale)
+    }
+    val amountContentDescription = remember(label, amountText, currencyCode) {
+        val raw = amountText.ifEmpty { "0.00" }
+        val cleanLabel = label.replace("\u2066", "").replace("\u2069", "")
+        if (currencyCode != null) "$cleanLabel, $raw $currencyCode" else "$cleanLabel, $raw"
+    }
+
     val borderColor = when {
         error != null -> MaterialTheme.colorScheme.error
         isActive -> MaterialTheme.colorScheme.primary
@@ -598,6 +613,15 @@ private fun AmountDisplaySection(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        val labelCd = if (currencyCode != null) {
+            stringResource(
+                R.string.add_transaction_amount_with_currency,
+                label,
+                currencyCode
+            )
+        } else {
+            label
+        }
         Text(
             text = if (currencyCode == null) {
                 label
@@ -610,7 +634,10 @@ private fun AmountDisplaySection(
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.semantics {
+                contentDescription = labelCd
+            }
         )
         Surface(
             modifier = Modifier
@@ -618,6 +645,9 @@ private fun AmountDisplaySection(
                 .alpha(if (enabled) 1f else 0.65f)
                 .clip(RoundedCornerShape(20.dp))
                 .testTag(fieldTestTag)
+                .semantics {
+                    contentDescription = amountContentDescription
+                }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -633,7 +663,7 @@ private fun AmountDisplaySection(
                 ) {
                     if (currencyCode != null) {
                         Text(
-                            text = currencyCode,
+                            text = ltrIsolate(currencyCode),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -642,7 +672,7 @@ private fun AmountDisplaySection(
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
-                        text = amountText.ifEmpty { "0.00" },
+                        text = ltrIsolate(displayAmount),
                         color = if (amountText.isEmpty()) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
@@ -880,9 +910,14 @@ private fun DateAndNoteSection(
     onNoteFocusChanged: (Boolean) -> Unit,
     onClearFocus: () -> Unit
 ) {
-    val today = LocalDate.now().format(
-        DateTimeFormatter.ofPattern("d MMM yyyy", LocalLocale.current.platformLocale)
-    )
+    val locale = LocalLocale.current.platformLocale
+    val zoneId = ZoneId.systemDefault()
+    val dateFormatter = remember(locale, zoneId) {
+        localizedDateFormatter(locale, zoneId, FormatStyle.LONG)
+    }
+    val today = remember(dateFormatter) {
+        dateFormatter.format(LocalDate.now(zoneId))
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -991,16 +1026,25 @@ private fun AccountFieldRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (account != null) {
+                        val typeLabel = stringResource(account.type.labelRes())
+                        val accountMetaCd = stringResource(
+                            R.string.add_transaction_account_meta,
+                            typeLabel,
+                            account.currencyCode
+                        )
                         Text(
                             text = stringResource(
                                 R.string.add_transaction_account_meta,
-                                stringResource(account.type.labelRes()),
+                                typeLabel,
                                 ltrIsolate(account.currencyCode)
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics {
+                                contentDescription = accountMetaCd
+                            }
                         )
                     }
                 }
@@ -1025,6 +1069,17 @@ private fun NumericInputRowCard(
     fieldTestTag: String,
     onClick: () -> Unit
 ) {
+    val locale = LocalLocale.current.platformLocale
+    val displayValue = remember(value, placeholder, locale) {
+        val raw = if (value.isEmpty()) placeholder else value
+        formatDisplayNumericText(raw, locale)
+    }
+    val cardContentDescription = remember(label, value, placeholder, prefix) {
+        val raw = if (value.isEmpty()) placeholder else value
+        val cleanLabel = label.replace("\u2066", "").replace("\u2069", "")
+        if (prefix != null) "$cleanLabel, $raw $prefix" else "$cleanLabel, $raw"
+    }
+
     val borderColor = when {
         error != null -> MaterialTheme.colorScheme.error
         isActive -> MaterialTheme.colorScheme.primary
@@ -1036,6 +1091,9 @@ private fun NumericInputRowCard(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .testTag(fieldTestTag)
+                .semantics {
+                    contentDescription = cardContentDescription
+                }
                 .clickable(role = Role.Button, onClick = onClick),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -1070,9 +1128,8 @@ private fun NumericInputRowCard(
                 }
                 Text(
                     text = when {
-                        value.isEmpty() -> ltrIsolate(placeholder)
-                        prefix != null -> ltrIsolate("$prefix $value")
-                        else -> ltrIsolate(value)
+                        prefix != null -> ltrIsolate("$prefix $displayValue")
+                        else -> ltrIsolate(displayValue)
                     },
                     color = if (value.isEmpty()) {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -1121,7 +1178,7 @@ private fun AccountSelectionSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
+        initialValue = SheetValue.Expanded,
         enabledValues = setOf(
             SheetValue.Hidden,
             SheetValue.Expanded
@@ -1169,18 +1226,28 @@ private fun AccountSelectionSheet(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium
                             )
+                            val typeLabel = stringResource(account.type.labelRes())
+                            val metaTemplate = if (isDisabled) {
+                                R.string.add_transaction_account_meta_already_selected
+                            } else {
+                                R.string.add_transaction_account_meta
+                            }
+                            val metaCd = stringResource(
+                                metaTemplate,
+                                typeLabel,
+                                account.currencyCode
+                            )
                             Text(
                                 text = stringResource(
-                                    if (isDisabled) {
-                                        R.string.add_transaction_account_meta_already_selected
-                                    } else {
-                                        R.string.add_transaction_account_meta
-                                    },
-                                    stringResource(account.type.labelRes()),
+                                    metaTemplate,
+                                    typeLabel,
                                     ltrIsolate(account.currencyCode)
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics {
+                                    contentDescription = metaCd
+                                }
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

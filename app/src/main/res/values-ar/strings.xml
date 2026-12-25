@@ -53,9 +53,9 @@
         <item quantity="zero">لا توجد معاملات</item>
         <item quantity="one">معاملة واحدة</item>
         <item quantity="two">معاملتان</item>
-        <item quantity="few">%1$d معاملات</item>
-        <item quantity="many">%1$d معاملة</item>
-        <item quantity="other">%1$d معاملة</item>
+        <item quantity="few">%1$s معاملات</item>
+        <item quantity="many">%1$s معاملة</item>
+        <item quantity="other">%1$s معاملة</item>
     </plurals>
     <string name="transactions_filter_all">الكل</string>
     <string name="transactions_filter_income">الدخل</string>

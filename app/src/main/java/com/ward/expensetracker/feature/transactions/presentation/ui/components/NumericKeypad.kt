@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.formatDisplayNumericText
 
 sealed interface NumericKeypadKey {
     data class Digit(val digit: Char) : NumericKeypadKey
@@ -121,14 +123,15 @@ private fun KeypadButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val locale = LocalLocale.current.platformLocale
     val (label, tag, description) = when (key) {
         is NumericKeypadKey.Digit -> Triple(
-            key.digit.toString(),
+            formatDisplayNumericText(key.digit.toString(), locale),
             "keypad_key_${key.digit}",
             key.digit.toString()
         )
         NumericKeypadKey.Decimal -> Triple(
-            ".",
+            formatDisplayNumericText(".", locale),
             "keypad_key_dot",
             stringResource(R.string.keypad_decimal_cd)
         )

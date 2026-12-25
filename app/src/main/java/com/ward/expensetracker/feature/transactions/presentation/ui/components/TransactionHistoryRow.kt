@@ -18,11 +18,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,12 +38,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.text.BidiFormatter
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.MoneyFormatter
 import com.ward.expensetracker.core.presentation.ltrIsolate
 import com.ward.expensetracker.core.presentation.resolveCategoryName
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionAccountRef
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionCategoryRef
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryItemUiModel
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryTitle
+import com.ward.expensetracker.feature.transactions.presentation.model.TransferAccountPerspective
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
@@ -100,10 +104,49 @@ fun TransactionHistoryRow(
         }
     }
     val timeText = formatTime(item.occurredAt, timeFormatter)
+    val locale = LocalLocale.current.platformLocale
+    val primaryAmountText = remember(item, locale) {
+        when (item) {
+            is TransactionHistoryItemUiModel.Income -> MoneyFormatter.format(
+                minorUnits = item.amount.minorUnits,
+                currency = item.amount.currency,
+                locale = locale,
+                prefix = "+"
+            )
+            is TransactionHistoryItemUiModel.Expense -> MoneyFormatter.format(
+                minorUnits = item.amount.minorUnits,
+                currency = item.amount.currency,
+                locale = locale,
+                prefix = "-"
+            )
+            is TransactionHistoryItemUiModel.Transfer -> {
+                when (item.accountPerspective) {
+                    TransferAccountPerspective.OUTGOING -> MoneyFormatter.format(
+                        minorUnits = item.sentAmount.minorUnits,
+                        currency = item.sentAmount.currency,
+                        locale = locale,
+                        prefix = "-"
+                    )
+                    TransferAccountPerspective.INCOMING -> MoneyFormatter.format(
+                        minorUnits = item.receivedAmount.minorUnits,
+                        currency = item.receivedAmount.currency,
+                        locale = locale,
+                        prefix = "+"
+                    )
+                    TransferAccountPerspective.GLOBAL -> MoneyFormatter.format(
+                        minorUnits = item.sentAmount.minorUnits,
+                        currency = item.sentAmount.currency,
+                        locale = locale
+                    )
+                }
+            }
+        }
+    } ?: item.primaryAmountDisplay
+
     val rowContentDescription = stringResource(
         R.string.transactions_row_cd,
         titleText,
-        item.primaryAmountDisplay
+        primaryAmountText
     )
 
     val contentAlpha = if (item.isExcludedFromCalculations) 0.72f else 1f
@@ -234,9 +277,28 @@ fun TransactionHistoryRow(
                 }
             }
 
+
+
+            val secondaryAmountText = remember(item, locale) {
+                if (item is TransactionHistoryItemUiModel.Transfer && item.isCrossCurrency) {
+                    val targetMoney = when (item.accountPerspective) {
+                        TransferAccountPerspective.OUTGOING -> item.receivedAmount
+                        TransferAccountPerspective.INCOMING -> item.sentAmount
+                        TransferAccountPerspective.GLOBAL -> item.receivedAmount
+                    }
+                    MoneyFormatter.format(
+                        minorUnits = targetMoney.minorUnits,
+                        currency = targetMoney.currency,
+                        locale = locale
+                    )
+                } else {
+                    null
+                }
+            } ?: item.secondaryAmountDisplay
+
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = ltrIsolate(item.primaryAmountDisplay),
+                    text = ltrIsolate(primaryAmountText),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (item.isExcludedFromCalculations) {
@@ -245,9 +307,16 @@ fun TransactionHistoryRow(
                         style.amountColor
                     },
                     textDecoration = amountDecoration,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.semantics {
+                        contentDescription = primaryAmountText
+                    }
                 )
-                item.secondaryAmountDisplay?.let { received ->
+                secondaryAmountText?.let { received ->
+                    val secondaryDescription = stringResource(
+                        R.string.transactions_transfer_secondary_amount,
+                        received
+                    )
                     Text(
                         text = stringResource(
                             R.string.transactions_transfer_secondary_amount,
@@ -256,7 +325,10 @@ fun TransactionHistoryRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textDecoration = amountDecoration,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.semantics {
+                            contentDescription = secondaryDescription
+                        }
                     )
                 }
             }

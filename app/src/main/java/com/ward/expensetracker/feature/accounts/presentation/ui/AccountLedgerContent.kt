@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -42,6 +44,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.presentation.MoneyFormatter
+import com.ward.expensetracker.core.presentation.localizedDateFormatter
+import com.ward.expensetracker.core.presentation.localizedTimeFormatter
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerEntryUiModel
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerFilter
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerMapper
@@ -73,14 +78,11 @@ fun AccountLedgerContent(
 ) {
     val locale = LocalLocale.current.platformLocale
     val zoneId = ZoneId.systemDefault()
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-            .withLocale(locale)
+    val dateFormatter = remember(locale, zoneId) {
+        localizedDateFormatter(locale, zoneId, FormatStyle.LONG)
     }
-    val timeFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-            .withLocale(locale)
-            .withZone(zoneId)
+    val timeFormatter = remember(locale, zoneId) {
+        localizedTimeFormatter(locale, zoneId, FormatStyle.SHORT)
     }
     val dateGroups = remember(uiState.entries, zoneId) {
         AccountLedgerMapper.groupByLocalDate(uiState.entries, zoneId)
@@ -284,6 +286,12 @@ private fun AccountLedgerHeader(
         accountName ?: stringResource(R.string.account_ledger_title)
     }
 
+    val titleCd = if (accountName != null && currencyCode != null) {
+        "$accountName · $currencyCode"
+    } else {
+        accountName ?: stringResource(R.string.account_ledger_title)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -308,6 +316,7 @@ private fun AccountLedgerHeader(
             maxLines = 1,
             modifier = Modifier
                 .weight(1f)
+                .semantics { contentDescription = titleCd }
                 .testTag("account_ledger_header_title")
         )
     }
@@ -315,6 +324,19 @@ private fun AccountLedgerHeader(
 
 @Composable
 private fun AccountLedgerSummaryCard(uiState: AccountLedgerUiState) {
+    val locale = LocalLocale.current.platformLocale
+    val currentBalanceText = remember(uiState.currentBalance, uiState.currentBalanceDisplay, locale) {
+        uiState.currentBalance?.let { money ->
+            MoneyFormatter.format(money.minorUnits, money.currency, locale)
+        } ?: uiState.currentBalanceDisplay
+    }
+    val openingBalanceSummaryText = remember(uiState.openingBalanceSummary, locale) {
+        uiState.openingBalanceSummary?.let { summary ->
+            val prefix = if (summary.amount.minorUnits > 0L) "+" else ""
+            MoneyFormatter.format(summary.amount.minorUnits, summary.amount.currency, locale, prefix = prefix)
+        } ?: uiState.openingBalanceSummary?.formattedAmount
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -334,24 +356,34 @@ private fun AccountLedgerSummaryCard(uiState: AccountLedgerUiState) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            val unavailableText = stringResource(R.string.account_ledger_balance_unavailable)
+            val balanceCd = currentBalanceText ?: unavailableText
             Text(
-                text = uiState.currentBalanceDisplay?.let(::ltrIsolate)
-                    ?: stringResource(R.string.account_ledger_balance_unavailable),
+                text = currentBalanceText?.let(::ltrIsolate) ?: unavailableText,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.testTag("account_ledger_current_balance_text")
+                modifier = Modifier
+                    .semantics { contentDescription = balanceCd }
+                    .testTag("account_ledger_current_balance_text")
             )
             uiState.openingBalanceSummary?.let { summary ->
+                val summaryText = openingBalanceSummaryText ?: summary.formattedAmount
+                val summaryCd = stringResource(
+                    R.string.account_ledger_opening_summary_label,
+                    summaryText
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(
                         R.string.account_ledger_opening_summary_label,
-                        ltrIsolate(summary.formattedAmount)
+                        ltrIsolate(summaryText)
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("account_ledger_opening_summary_text")
+                    modifier = Modifier
+                        .semantics { contentDescription = summaryCd }
+                        .testTag("account_ledger_opening_summary_text")
                 )
             }
             if (uiState.currentBalanceDisplay == null && !uiState.isLoading) {
@@ -384,6 +416,7 @@ private fun AccountLedgerFilterBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

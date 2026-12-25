@@ -18,11 +18,20 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.ward.expensetracker.core.presentation.ltrIsolate
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Currency
+import com.ward.expensetracker.feature.accounts.presentation.model.AccountLedgerEntryUiModel
+import com.ward.expensetracker.feature.accounts.presentation.model.AccountOpeningBalanceSummaryUiModel
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.accounts.presentation.ui.components.AccountRow
+import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountLedgerUiState
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsUiState
 import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.ReportingRateUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.TransactionAccountRef
+import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryItemUiModel
+import com.ward.expensetracker.feature.transactions.presentation.model.TransactionHistoryTitle
 import com.ward.expensetracker.ui.theme.ExpenseTrackerTheme
+import java.math.BigDecimal
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -226,6 +235,150 @@ class AccountAndLedgerLocalizationUiTest {
         assertEquals("حساب دولار", createdName)
         assertEquals(AccountType.CASH, createdType)
         assertEquals(Currency.USD, createdCurrency)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w412dp-h915dp")
+    fun englishAccountLedger_formatsTypedAmountsOpeningBalanceAndTransactions() {
+        val now = Instant.parse("2026-04-01T10:00:00Z")
+        val uiState = AccountLedgerUiState(
+            accountId = "acc-en",
+            accountName = "Main Cash",
+            accountType = AccountType.CASH,
+            currency = Currency.EGP,
+            currentBalanceDisplay = "LEGACY",
+            currentBalance = MoneyUiModel(125_050L, Currency.EGP),
+            openingBalanceSummary = AccountOpeningBalanceSummaryUiModel(
+                id = "ob-1",
+                amount = MoneyUiModel(100_000L, Currency.EGP),
+                formattedAmount = "1,000.00 EGP",
+                effectiveAt = now,
+                createdAt = now
+            ),
+            entries = listOf(
+                AccountLedgerEntryUiModel.OpeningBalanceEntry(
+                    id = "ob-1",
+                    accountId = "acc-en",
+                    accountName = "Main Cash",
+                    amount = MoneyUiModel(100_000L, Currency.EGP),
+                    formattedAmount = "1,000.00 EGP",
+                    effectiveAt = now,
+                    createdAt = now
+                ),
+                AccountLedgerEntryUiModel.TransactionEntry(
+                    item = TransactionHistoryItemUiModel.Income(
+                        id = "tx-1",
+                        occurredAt = now,
+                        createdAt = now,
+                        note = null,
+                        title = TransactionHistoryTitle.Resolved("Salary"),
+                        isVoided = false,
+                        voidedAt = null,
+                        isExcludedByVoidedParentTransfer = false,
+                        isExcludedFromCalculations = false,
+                        primaryAmountDisplay = "+250.50 EGP",
+                        accountImpact = null,
+                        destinationAccount = TransactionAccountRef("acc-en", "Main Cash", false),
+                        amount = MoneyUiModel(25_050L, Currency.EGP),
+                        category = null,
+                        reportingRate = ReportingRateUiModel(Currency.EGP, BigDecimal.ONE, now)
+                    )
+                )
+            ),
+            isLoading = false,
+            hasObservedAccounts = true,
+            hasObservedTransactions = true,
+            hasObservedOpeningBalances = true,
+            hasObservedCategories = true
+        )
+
+        composeRule.setContent {
+            ExpenseTrackerTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    AccountLedgerContent(
+                        uiState = uiState,
+                        onBack = {},
+                        onTypeFilterSelected = {},
+                        onShowVoidedChanged = {},
+                        onClearFilters = {},
+                        onRetry = {},
+                        onDismissObservationError = {},
+                        onDismissAccountsObservationError = {},
+                        onDismissOpeningBalancesObservationError = {},
+                        onDismissCategoriesObservationError = {},
+                        onTransactionClick = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Main Cash · ${ltrIsolate("EGP")}").assertIsDisplayed()
+        composeRule.onNodeWithText(ltrIsolate("1,250.50 EGP")).assertIsDisplayed()
+        composeRule.onNodeWithText("Opening balance: ${ltrIsolate("+1,000.00 EGP")}").assertIsDisplayed()
+        composeRule.onNodeWithText(ltrIsolate("+250.50 EGP")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-w412dp-h915dp")
+    fun arabicRtlAccountLedger_formatsArabicIndicNumeralsSeparatorsAndOpeningBalance() {
+        val now = Instant.parse("2026-04-01T10:00:00Z")
+        val uiState = AccountLedgerUiState(
+            accountId = "acc-ar",
+            accountName = "حساب رئيسي",
+            accountType = AccountType.BANK,
+            currency = Currency.EGP,
+            currentBalanceDisplay = "LEGACY",
+            currentBalance = MoneyUiModel(-41_759_900L, Currency.EGP),
+            openingBalanceSummary = AccountOpeningBalanceSummaryUiModel(
+                id = "ob-1",
+                amount = MoneyUiModel(-100_000L, Currency.EGP),
+                formattedAmount = "-1,000.00 EGP",
+                effectiveAt = now,
+                createdAt = now
+            ),
+            entries = listOf(
+                AccountLedgerEntryUiModel.OpeningBalanceEntry(
+                    id = "ob-1",
+                    accountId = "acc-ar",
+                    accountName = "حساب رئيسي",
+                    amount = MoneyUiModel(-100_000L, Currency.EGP),
+                    formattedAmount = "-1,000.00 EGP",
+                    effectiveAt = now,
+                    createdAt = now
+                )
+            ),
+            isLoading = false,
+            hasObservedAccounts = true,
+            hasObservedTransactions = true,
+            hasObservedOpeningBalances = true,
+            hasObservedCategories = true
+        )
+
+        composeRule.setContent {
+            ExpenseTrackerTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    AccountLedgerContent(
+                        uiState = uiState,
+                        onBack = {},
+                        onTypeFilterSelected = {},
+                        onShowVoidedChanged = {},
+                        onClearFilters = {},
+                        onRetry = {},
+                        onDismissObservationError = {},
+                        onDismissAccountsObservationError = {},
+                        onDismissOpeningBalancesObservationError = {},
+                        onDismissCategoriesObservationError = {},
+                        onTransactionClick = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("حساب رئيسي · ${ltrIsolate("EGP")}").assertIsDisplayed()
+        composeRule.onNodeWithText(ltrIsolate("-٤١٧\u066C٥٩٩\u066B٠٠ EGP")).assertIsDisplayed()
+        composeRule.onNodeWithText("الرصيد الافتتاحي: ${ltrIsolate("-١٬٠٠٠\u066B٠٠ EGP")}").assertIsDisplayed()
     }
 
     private fun assertTalkBackClean(visibleText: String, expectedContentDescription: String) {
