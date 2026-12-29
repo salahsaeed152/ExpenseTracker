@@ -11,6 +11,9 @@ interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY name COLLATE NOCASE, id")
     fun observeAll(): Flow<List<AccountEntity>>
 
+    @Query("SELECT * FROM accounts ORDER BY createdAtUtc ASC, id ASC")
+    suspend fun getAll(): List<AccountEntity>
+
     @Query(
         "SELECT * FROM accounts WHERE archivedAtUtc IS NULL ORDER BY name COLLATE NOCASE, id"
     )
@@ -21,6 +24,12 @@ interface AccountDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(account: AccountEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(accounts: List<AccountEntity>)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAll(): Int
 
     /** Does not update currency or account type. Archived accounts are not renamed. */
     @Query(

@@ -11,6 +11,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY occurredAtUtc DESC, createdAtUtc DESC, id")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY createdAtUtc ASC, id ASC")
+    suspend fun getAll(): List<TransactionEntity>
+
     @Query(
         """
         SELECT * FROM transactions
@@ -28,6 +31,15 @@ interface TransactionDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(transaction: TransactionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(transactions: List<TransactionEntity>)
+
+    @Query("DELETE FROM transactions WHERE transferFeeForId IS NOT NULL")
+    suspend fun deleteTransferFeeTransactions(): Int
+
+    @Query("DELETE FROM transactions WHERE transferFeeForId IS NULL")
+    suspend fun deleteNonFeeTransactions(): Int
 
     /** Voids a posted transaction by changing only voidedAtUtc; 0 means missing/already voided/invalid time. */
     @Query(

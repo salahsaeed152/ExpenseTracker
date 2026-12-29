@@ -94,12 +94,14 @@ fun SettingsContent(
     onDefaultCurrencySelected: (Currency) -> Unit,
     onRetryObservation: () -> Unit,
     onDismissSaveError: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isExternalOperationActive: Boolean = false,
+    backupSection: (@Composable (controlsEnabled: Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val versionInfo = remember(context) { readAppVersionInfo(context) }
     val backArrowIcon = remember { autoMirroredBackArrowIcon() }
-    val controlsEnabled = uiState.activeOperation == null
+    val controlsEnabled = uiState.activeOperation == null && !isExternalOperationActive
     val backCd = stringResource(R.string.settings_action_back)
 
     Scaffold(
@@ -146,7 +148,7 @@ fun SettingsContent(
                 .fillMaxSize()
                 .padding(contentPadding)
         ) {
-            if (uiState.activeOperation != null) {
+            if (uiState.activeOperation != null || isExternalOperationActive) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -210,6 +212,8 @@ fun SettingsContent(
                                 onDefaultCurrencySelected = onDefaultCurrencySelected
                             )
                         }
+
+                        backupSection?.invoke(controlsEnabled)
 
                         AboutSection(versionInfo = versionInfo)
 

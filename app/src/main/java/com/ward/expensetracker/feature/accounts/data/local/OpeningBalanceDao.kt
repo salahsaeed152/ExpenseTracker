@@ -11,6 +11,9 @@ interface OpeningBalanceDao {
     @Query("SELECT * FROM opening_balances ORDER BY effectiveAtUtc ASC, id ASC")
     fun observeAll(): Flow<List<OpeningBalanceEntity>>
 
+    @Query("SELECT * FROM opening_balances ORDER BY createdAtUtc ASC, id ASC")
+    suspend fun getAll(): List<OpeningBalanceEntity>
+
     @Query("SELECT * FROM opening_balances WHERE id = :id")
     suspend fun findById(id: String): OpeningBalanceEntity?
 
@@ -19,4 +22,10 @@ interface OpeningBalanceDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: OpeningBalanceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(entities: List<OpeningBalanceEntity>)
+
+    @Query("DELETE FROM opening_balances")
+    suspend fun deleteAll(): Int
 }

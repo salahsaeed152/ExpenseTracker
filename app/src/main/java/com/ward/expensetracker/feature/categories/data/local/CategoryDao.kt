@@ -11,6 +11,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE, id")
     fun observeAll(): Flow<List<CategoryEntity>>
 
+    @Query("SELECT * FROM categories ORDER BY createdAtUtc ASC, id ASC")
+    suspend fun getAll(): List<CategoryEntity>
+
     @Query(
         "SELECT * FROM categories WHERE archivedAtUtc IS NULL ORDER BY name COLLATE NOCASE, id"
     )
@@ -21,6 +24,12 @@ interface CategoryDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(category: CategoryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(categories: List<CategoryEntity>)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll(): Int
 
     /** Returns zero for a missing or archived category; type is intentionally immutable. */
     @Query(

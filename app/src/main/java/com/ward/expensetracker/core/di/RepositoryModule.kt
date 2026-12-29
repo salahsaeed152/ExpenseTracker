@@ -4,6 +4,14 @@ import com.ward.expensetracker.feature.accounts.data.repository.RoomAccountRepos
 import com.ward.expensetracker.feature.accounts.data.repository.RoomOpeningBalanceRepository
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountRepository
 import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalanceRepository
+import com.ward.expensetracker.feature.backup.data.local.RoomBackupRepository
+import com.ward.expensetracker.feature.backup.data.local.RoomBackupRestoreRepository
+import com.ward.expensetracker.feature.backup.data.serialization.BackupJsonCodec
+import com.ward.expensetracker.feature.backup.data.serialization.BackupJsonParser
+import com.ward.expensetracker.feature.backup.domain.repository.BackupParser
+import com.ward.expensetracker.feature.backup.domain.repository.BackupRepository
+import com.ward.expensetracker.feature.backup.domain.repository.BackupRestoreRepository
+import com.ward.expensetracker.feature.backup.domain.repository.BackupSerializer
 import com.ward.expensetracker.feature.categories.data.repository.RoomCategoryRepository
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
 import com.ward.expensetracker.feature.settings.data.repository.DataStorePreferencesRepository
@@ -48,4 +56,28 @@ abstract class RepositoryModule {
     abstract fun bindPreferencesRepository(
         repository: DataStorePreferencesRepository
     ): PreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRepository(
+        repository: RoomBackupRepository
+    ): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupSerializer(
+        serializer: BackupJsonCodec
+    ): BackupSerializer
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupParser(
+        parser: BackupJsonParser
+    ): BackupParser
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRestoreRepository(
+        repository: RoomBackupRestoreRepository
+    ): BackupRestoreRepository
 }

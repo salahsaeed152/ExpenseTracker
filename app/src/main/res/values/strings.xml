@@ -306,6 +306,63 @@
     <string name="settings_error_save_failed">Couldn\'t save your setting. Try again.</string>
     <string name="settings_error_load">Couldn\'t load your settings. Please try again.</string>
 
+    <string name="settings_section_backup">Backup &amp; Restore</string>
+    <string name="backup_section_description">Export your data to a JSON file or restore from an existing backup. Restoring replaces all current app data.</string>
+    <string name="backup_action_export">Export backup</string>
+    <string name="backup_action_import">Import backup</string>
+    <string name="backup_action_export_cd">Export backup to a JSON file</string>
+    <string name="backup_action_import_cd">Import and preview a JSON backup file</string>
+    <string name="backup_status_exporting">Exporting backup…</string>
+    <string name="backup_status_importing">Validating backup file…</string>
+    <string name="backup_status_restoring">Restoring backup…</string>
+    <string name="backup_progress_cd">Backup operation in progress</string>
+    <string name="backup_export_success">Backup file created successfully.</string>
+    <string name="backup_restore_success">Backup restored. All current app data was replaced.</string>
+
+    <string name="backup_preview_title">Backup preview</string>
+    <string name="backup_preview_replace_warning">Restoring this backup will replace all current app data.</string>
+    <string name="backup_preview_file_label">File</string>
+    <string name="backup_preview_created_at_label">Created</string>
+    <string name="backup_preview_format_version_label">Format version</string>
+    <string name="backup_preview_schema_version_label">Database schema</string>
+    <string name="backup_preview_accounts_label">Accounts</string>
+    <string name="backup_preview_categories_label">Categories</string>
+    <string name="backup_preview_opening_balances_label">Opening balances</string>
+    <string name="backup_preview_transactions_label">Transactions</string>
+    <string name="backup_preview_markers_label">Initialization markers</string>
+    <string name="backup_warning_empty_categories_no_marker">This backup has no categories and no starter category initialization marker. Default starter categories may be created automatically when the database is opened again in a future session.</string>
+    <string name="backup_preview_action_restore">Restore backup</string>
+    <string name="backup_preview_action_cancel">Cancel</string>
+
+    <string name="backup_restore_confirm_title">Replace all app data?</string>
+    <string name="backup_restore_confirm_message">All current accounts, categories, opening balances, transactions, and markers will be replaced. This cannot be undone unless you have another backup.</string>
+    <string name="backup_restore_confirm_file">Backup file: %1$s</string>
+    <string name="backup_restore_confirm_date">Backup date: %1$s</string>
+    <string name="backup_restore_confirm_action">Restore</string>
+    <string name="backup_restore_confirm_action_cd">Confirm replacing all app data with this backup</string>
+    <string name="backup_restore_confirm_cancel">Cancel</string>
+
+    <string name="backup_export_error_stream_unavailable">Couldn\'t open the destination file.</string>
+    <string name="backup_export_error_snapshot_failed">Couldn\'t read app data to create the backup.</string>
+    <string name="backup_export_error_write_failed">Couldn\'t finish writing the backup file.</string>
+    <string name="backup_export_error_unexpected">Couldn\'t export the backup. Try again.</string>
+
+    <string name="backup_import_error_stream_unavailable">Couldn\'t open the selected backup file.</string>
+    <string name="backup_import_error_file_too_large">The selected backup file is too large to import.</string>
+    <string name="backup_import_error_read_failed">Couldn\'t read the selected backup file.</string>
+    <string name="backup_import_error_malformed_json">The selected file isn\'t a valid JSON backup.</string>
+    <string name="backup_import_error_incompatible_app">This backup belongs to a different application.</string>
+    <string name="backup_import_error_unsupported_version">This backup format version isn\'t supported.</string>
+    <string name="backup_import_error_unsupported_schema">This backup uses an unsupported database schema version.</string>
+    <string name="backup_import_error_invalid_contents">The backup file contains invalid or inconsistent data.</string>
+    <string name="backup_import_error_safety_limit">The backup file exceeds safe parsing limits.</string>
+    <string name="backup_import_error_unexpected">Couldn\'t import the backup file. Try again.</string>
+
+    <string name="backup_restore_error_invalid_input">Restore couldn\'t start because the backup preview is invalid. No data was changed.</string>
+    <string name="backup_restore_error_constraint">Restore failed due to a database constraint. Your existing data wasn\'t changed.</string>
+    <string name="backup_restore_error_integrity">Restore failed integrity verification. Your existing data wasn\'t changed.</string>
+    <string name="backup_restore_error_unexpected">Restore failed unexpectedly. Your existing data wasn\'t changed.</string>
+
     <string name="category_expense_food">Food &amp; Dining</string>
     <string name="category_expense_groceries">Groceries</string>
     <string name="category_expense_transport">Transport</string>

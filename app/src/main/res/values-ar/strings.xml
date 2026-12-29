@@ -314,6 +314,63 @@
     <string name="settings_error_save_failed">تعذر حفظ الإعداد. حاول مرة أخرى.</string>
     <string name="settings_error_load">تعذر تحميل الإعدادات. يُرجى المحاولة مرة أخرى.</string>
 
+    <string name="settings_section_backup">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_section_description">صدّر بياناتك إلى ملف JSON أو استعدها من نسخة احتياطية موجودة. تستبدل الاستعادة جميع البيانات الحالية للتطبيق.</string>
+    <string name="backup_action_export">تصدير نسخة احتياطية</string>
+    <string name="backup_action_import">استيراد نسخة احتياطية</string>
+    <string name="backup_action_export_cd">تصدير نسخة احتياطية إلى ملف JSON</string>
+    <string name="backup_action_import_cd">استيراد ملف نسخة احتياطية JSON ومعاينته</string>
+    <string name="backup_status_exporting">جارٍ تصدير النسخة الاحتياطية…</string>
+    <string name="backup_status_importing">جارٍ التحقق من ملف النسخة الاحتياطية…</string>
+    <string name="backup_status_restoring">جارٍ استعادة النسخة الاحتياطية…</string>
+    <string name="backup_progress_cd">عملية النسخ الاحتياطي قيد التنفيذ</string>
+    <string name="backup_export_success">تم إنشاء ملف النسخة الاحتياطية بنجاح.</string>
+    <string name="backup_restore_success">تمت استعادة النسخة الاحتياطية. تم استبدال جميع البيانات الحالية للتطبيق.</string>
+
+    <string name="backup_preview_title">معاينة النسخة الاحتياطية</string>
+    <string name="backup_preview_replace_warning">ستؤدي استعادة هذه النسخة الاحتياطية إلى استبدال جميع البيانات الحالية للتطبيق.</string>
+    <string name="backup_preview_file_label">الملف</string>
+    <string name="backup_preview_created_at_label">تاريخ الإنشاء</string>
+    <string name="backup_preview_format_version_label">إصدار التنسيق</string>
+    <string name="backup_preview_schema_version_label">إصدار مخطط قاعدة البيانات</string>
+    <string name="backup_preview_accounts_label">الحسابات</string>
+    <string name="backup_preview_categories_label">الفئات</string>
+    <string name="backup_preview_opening_balances_label">الأرصدة الافتتاحية</string>
+    <string name="backup_preview_transactions_label">المعاملات</string>
+    <string name="backup_preview_markers_label">علامات التهيئة</string>
+    <string name="backup_warning_empty_categories_no_marker">لا تحتوي هذه النسخة الاحتياطية على فئات ولا على علامة تهيئة الفئات الافتراضية. قد يتم إنشاء الفئات الافتراضية تلقائيًا عند فتح قاعدة البيانات مجددًا في جلسة مستقبلية.</string>
+    <string name="backup_preview_action_restore">استعادة النسخة الاحتياطية</string>
+    <string name="backup_preview_action_cancel">إلغاء</string>
+
+    <string name="backup_restore_confirm_title">هل تريد استبدال جميع بيانات التطبيق؟</string>
+    <string name="backup_restore_confirm_message">سيتم استبدال جميع الحسابات والفئات والأرصدة الافتتاحية والمعاملات والعلامات الحالية. لا يمكن التراجع عن هذا الإجراء إلا إذا كانت لديك نسخة احتياطية أخرى.</string>
+    <string name="backup_restore_confirm_file">ملف النسخة الاحتياطية: %1$s</string>
+    <string name="backup_restore_confirm_date">تاريخ النسخة الاحتياطية: %1$s</string>
+    <string name="backup_restore_confirm_action">استعادة</string>
+    <string name="backup_restore_confirm_action_cd">تأكيد استبدال جميع بيانات التطبيق بهذه النسخة الاحتياطية</string>
+    <string name="backup_restore_confirm_cancel">إلغاء</string>
+
+    <string name="backup_export_error_stream_unavailable">تعذر فتح الملف الوجهة.</string>
+    <string name="backup_export_error_snapshot_failed">تعذر قراءة بيانات التطبيق لإنشاء النسخة الاحتياطية.</string>
+    <string name="backup_export_error_write_failed">تعذر إكمال كتابة ملف النسخة الاحتياطية.</string>
+    <string name="backup_export_error_unexpected">تعذر تصدير النسخة الاحتياطية. حاول مرة أخرى.</string>
+
+    <string name="backup_import_error_stream_unavailable">تعذر فتح ملف النسخة الاحتياطية المحدد.</string>
+    <string name="backup_import_error_file_too_large">ملف النسخة الاحتياطية المحدد كبير جدًا بحيث لا يمكن استيراده.</string>
+    <string name="backup_import_error_read_failed">تعذر قراءة ملف النسخة الاحتياطية المحدد.</string>
+    <string name="backup_import_error_malformed_json">الملف المحدد ليس ملف نسخة احتياطية JSON صالحًا.</string>
+    <string name="backup_import_error_incompatible_app">تنتمي هذه النسخة الاحتياطية إلى تطبيق مختلف.</string>
+    <string name="backup_import_error_unsupported_version">إصدار تنسيق هذه النسخة الاحتياطية غير مدعوم.</string>
+    <string name="backup_import_error_unsupported_schema">تستخدم هذه النسخة الاحتياطية إصدار مخطط قاعدة بيانات غير مدعوم.</string>
+    <string name="backup_import_error_invalid_contents">يحتوي ملف النسخة الاحتياطية على بيانات غير صالحة أو غير متسقة.</string>
+    <string name="backup_import_error_safety_limit">يتجاوز ملف النسخة الاحتياطية حدود التحليل الآمن.</string>
+    <string name="backup_import_error_unexpected">تعذر استيراد ملف النسخة الاحتياطية. حاول مرة أخرى.</string>
+
+    <string name="backup_restore_error_invalid_input">تعذر بدء الاستعادة لأن معاينة النسخة الاحتياطية غير صالحة. لم يتم تغيير أي بيانات.</string>
+    <string name="backup_restore_error_constraint">فشلت الاستعادة بسبب قيد في قاعدة البيانات. لم تتغير بياناتك الحالية.</string>
+    <string name="backup_restore_error_integrity">فشلت الاستعادة أثناء التحقق من سلامة البيانات. لم تتغير بياناتك الحالية.</string>
+    <string name="backup_restore_error_unexpected">فشلت الاستعادة بشكل غير متوقع. لم تتغير بياناتك الحالية.</string>
+
     <string name="category_expense_food">الطعام والمطاعم</string>
     <string name="category_expense_groceries">البقالة</string>
     <string name="category_expense_transport">المواصلات</string>
