@@ -181,4 +181,42 @@ class SettingsLocalizationUiTest {
         composeRule.onNodeWithTag("settings_loading_indicator").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("جارٍ تحميل الإعدادات").assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun languageSwitchOperation_displaysAnimatedOverlayAndSuppressesInlineSavingBar() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            ExpenseTrackerTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    androidx.compose.foundation.layout.Box {
+                        SettingsContent(
+                            uiState = SettingsUiState(
+                                preferences = AppPreferences(
+                                    language = AppLanguage.ENGLISH,
+                                    themeMode = AppThemeMode.SYSTEM,
+                                    defaultCurrency = Currency.EGP
+                                ),
+                                isLoading = false,
+                                hasObservedPreferences = true,
+                                activeOperation = com.ward.expensetracker.feature.settings.presentation.viewmodel.SettingsOperation.UPDATE_LANGUAGE
+                            ),
+                            onBackClick = {},
+                            onLanguageSelected = {},
+                            onThemeModeSelected = {},
+                            onDefaultCurrencySelected = {},
+                            onRetryObservation = {},
+                            onDismissSaveError = {}
+                        )
+                        LanguageSwitchLoadingOverlay(visible = true)
+                    }
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(300L)
+
+        composeRule.onNodeWithTag("settings_saving_indicator").assertDoesNotExist()
+        composeRule.onNodeWithTag("language_switch_loading_overlay").assertIsDisplayed()
+        composeRule.onNodeWithText("Changing Language...").assertIsDisplayed()
+    }
 }

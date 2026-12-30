@@ -16,6 +16,7 @@ data class SettingsUiState(
     val language: AppLanguage get() = preferences.language
     val themeMode: AppThemeMode get() = preferences.themeMode
     val defaultCurrency: Currency get() = preferences.defaultCurrency
+    val isLanguageSwitching: Boolean get() = activeOperation == SettingsOperation.UPDATE_LANGUAGE
 }
 
 enum class SettingsOperation {

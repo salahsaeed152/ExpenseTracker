@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -162,17 +163,67 @@ class SettingsViewModelTest {
             runCurrent()
 
             viewModel.selectLanguage(AppLanguage.ARABIC)
+            advanceUntilIdle()
             assertEquals(listOf("ar"), localeGateway.setCalls)
             assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
             assertNull(viewModel.uiState.value.saveError)
             assertNull(viewModel.uiState.value.activeOperation)
 
             viewModel.selectLanguage(AppLanguage.ENGLISH)
+            advanceUntilIdle()
             assertEquals(listOf("ar", "en"), localeGateway.setCalls)
             assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
             assertTrue(preferencesRepository.themeUpdates.isEmpty())
             assertTrue(preferencesRepository.currencyUpdates.isEmpty())
         }
+
+    @Test
+    fun selectLanguageShowsLoadingStateBeforeApplyingLocaleAndClearsAfterSettle() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            runCurrent()
+            preferencesRepository.emit(AppPreferences(language = AppLanguage.ENGLISH))
+            runCurrent()
+
+            viewModel.selectLanguage(AppLanguage.ARABIC)
+            runCurrent()
+
+            assertEquals(SettingsOperation.UPDATE_LANGUAGE, viewModel.uiState.value.activeOperation)
+            assertTrue(viewModel.uiState.value.isLanguageSwitching)
+            assertTrue(localeGateway.setCalls.isEmpty())
+
+            // Duplicate taps while switching are ignored.
+            viewModel.selectLanguage(AppLanguage.ENGLISH)
+            viewModel.selectLanguage(AppLanguage.ARABIC)
+
+            advanceTimeBy(viewModel.preLanguageApplyDelayMs)
+            runCurrent()
+
+            assertEquals(listOf("ar"), localeGateway.setCalls)
+            assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
+            assertEquals(SettingsOperation.UPDATE_LANGUAGE, viewModel.uiState.value.activeOperation)
+
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.activeOperation)
+            assertFalse(viewModel.uiState.value.isLanguageSwitching)
+            assertEquals(listOf("ar"), localeGateway.setCalls)
+        }
+
+    @Test
+    fun onScreenResumedSyncsLanguageFromSystemLocaleChanges() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+        preferencesRepository.emit(AppPreferences(language = AppLanguage.ENGLISH))
+        runCurrent()
+        assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
+
+        localeGateway.appLocaleTags = "ar"
+        viewModel.onScreenResumed()
+
+        assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
+        assertNull(viewModel.uiState.value.activeOperation)
+    }
 
     @Test
     fun selectLanguageIsNoOpWhenAlreadyActive() = runTest(dispatcher) {
@@ -181,6 +232,7 @@ class SettingsViewModelTest {
         runCurrent()
 
         viewModel.selectLanguage(AppLanguage.ARABIC)
+        advanceUntilIdle()
 
         assertTrue(localeGateway.setCalls.isEmpty())
         assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
@@ -196,6 +248,7 @@ class SettingsViewModelTest {
 
         localeGateway.setError = IllegalStateException("locale failure")
         viewModel.selectLanguage(AppLanguage.ARABIC)
+        advanceUntilIdle()
 
         assertEquals(SettingsSaveError.LanguageUpdateFailed, viewModel.uiState.value.saveError)
         assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
@@ -203,6 +256,7 @@ class SettingsViewModelTest {
 
         localeGateway.setError = null
         viewModel.selectLanguage(AppLanguage.ARABIC)
+        advanceUntilIdle()
 
         assertNull(viewModel.uiState.value.saveError)
         assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
@@ -408,6 +462,7 @@ class SettingsViewModelTest {
         runCurrent()
         localeGateway.setError = IllegalStateException("save error")
         viewModel.selectLanguage(AppLanguage.ARABIC)
+        advanceUntilIdle()
 
         assertEquals(SettingsObservationError.Unexpected, viewModel.uiState.value.observationError)
         assertEquals(SettingsSaveError.LanguageUpdateFailed, viewModel.uiState.value.saveError)

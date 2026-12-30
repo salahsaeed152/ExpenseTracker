@@ -522,4 +522,10 @@
     <string name="reports_accounts_transfers_caption">Includes transfers: %1$s</string>
     <string name="reports_accounts_row_cd_with_balance">%1$s, %2$s, %3$s. Balance %4$s as of %5$s. Inflow %6$s, outflow %7$s.</string>
     <string name="reports_accounts_row_cd_flows_only">%1$s, %2$s, %3$s. Inflow %4$s, outflow %5$s.</string>
+
+    <string name="splash_brand_name">ExpenseTracker</string>
+    <string name="splash_tagline">Track • Manage • Save</string>
+    <string name="splash_logo_cd">ExpenseTracker logo</string>
+    <string name="settings_changing_language_message">Changing Language...</string>
+    <string name="settings_changing_language_cd">Changing application language</string>
 </resources>

@@ -30,6 +30,13 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     private var observationJob: Job? = null
+    private var languageSwitchJob: Job? = null
+
+    @Volatile
+    private var hasAppliedPendingLanguage: Boolean = false
+
+    internal var preLanguageApplyDelayMs: Long = DEFAULT_PRE_LANGUAGE_APPLY_DELAY_MS
+    internal var postLanguageApplyDelayMs: Long = DEFAULT_POST_LANGUAGE_APPLY_DELAY_MS
 
     init {
         startPreferencesObservation()
@@ -41,40 +48,99 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onScreenResumed() {
+        val activeLanguage = try {
+            appLanguageController.getActiveLanguage()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            return
+        }
+
+        _uiState.update { current ->
+            if (current.language == activeLanguage) {
+                current
+            } else {
+                current.copy(preferences = current.preferences.copy(language = activeLanguage))
+            }
+        }
+
+        if (_uiState.value.activeOperation == SettingsOperation.UPDATE_LANGUAGE &&
+            hasAppliedPendingLanguage &&
+            languageSwitchJob?.isActive != true
+        ) {
+            synchronized(mutationLock) {
+                hasAppliedPendingLanguage = false
+                if (_uiState.value.activeOperation == SettingsOperation.UPDATE_LANGUAGE) {
+                    _uiState.update { it.copy(activeOperation = null) }
+                }
+            }
+        }
+    }
+
     fun selectLanguage(language: AppLanguage) {
         val accepted = synchronized(mutationLock) {
             if (_uiState.value.activeOperation != null) {
                 false
             } else {
-                _uiState.update {
-                    it.copy(
-                        activeOperation = SettingsOperation.UPDATE_LANGUAGE,
-                        saveError = null
-                    )
+                val currentActiveLanguage = try {
+                    appLanguageController.getActiveLanguage()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    null
                 }
-                true
+
+                if (currentActiveLanguage == language) {
+                    _uiState.update { current ->
+                        if (current.language == language && current.saveError == null) {
+                            current
+                        } else {
+                            current.copy(
+                                preferences = current.preferences.copy(language = language),
+                                saveError = null
+                            )
+                        }
+                    }
+                    false
+                } else {
+                    hasAppliedPendingLanguage = false
+                    _uiState.update {
+                        it.copy(
+                            activeOperation = SettingsOperation.UPDATE_LANGUAGE,
+                            saveError = null
+                        )
+                    }
+                    true
+                }
             }
         }
         if (!accepted) return
 
-        try {
-            val activeLanguage = appLanguageController.getActiveLanguage()
-            if (activeLanguage == language) {
-                return
-            }
-            appLanguageController.setLanguage(language)
-            val updatedLanguage = appLanguageController.getActiveLanguage()
-            _uiState.update { current ->
-                current.copy(preferences = current.preferences.copy(language = updatedLanguage))
-            }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            _uiState.update { it.copy(saveError = SettingsSaveError.LanguageUpdateFailed) }
-        } finally {
-            synchronized(mutationLock) {
-                if (_uiState.value.activeOperation == SettingsOperation.UPDATE_LANGUAGE) {
-                    _uiState.update { it.copy(activeOperation = null) }
+        languageSwitchJob = viewModelScope.launch {
+            try {
+                if (preLanguageApplyDelayMs > 0L) {
+                    kotlinx.coroutines.delay(preLanguageApplyDelayMs)
+                }
+                appLanguageController.setLanguage(language)
+                val updatedLanguage = appLanguageController.getActiveLanguage()
+                hasAppliedPendingLanguage = true
+                _uiState.update { current ->
+                    current.copy(preferences = current.preferences.copy(language = updatedLanguage))
+                }
+                if (postLanguageApplyDelayMs > 0L) {
+                    kotlinx.coroutines.delay(postLanguageApplyDelayMs)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _uiState.update { it.copy(saveError = SettingsSaveError.LanguageUpdateFailed) }
+            } finally {
+                synchronized(mutationLock) {
+                    hasAppliedPendingLanguage = false
+                    if (_uiState.value.activeOperation == SettingsOperation.UPDATE_LANGUAGE) {
+                        _uiState.update { it.copy(activeOperation = null) }
+                    }
                 }
             }
         }
@@ -183,5 +249,10 @@ class SettingsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val DEFAULT_PRE_LANGUAGE_APPLY_DELAY_MS = 450L
+        const val DEFAULT_POST_LANGUAGE_APPLY_DELAY_MS = 280L
     }
 }

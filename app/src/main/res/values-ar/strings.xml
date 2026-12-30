@@ -538,4 +538,10 @@
     <string name="reports_accounts_transfers_caption">يشمل تحويلات: %1$s</string>
     <string name="reports_accounts_row_cd_with_balance">%1$s، %2$s، %3$s. الرصيد %4$s كما في %5$s. الوارد %6$s، الصادر %7$s.</string>
     <string name="reports_accounts_row_cd_flows_only">%1$s، %2$s، %3$s. الوارد %4$s، الصادر %5$s.</string>
+
+    <string name="splash_brand_name">متتبع المصروفات</string>
+    <string name="splash_tagline">تتبّع • أدِر • ادّخر</string>
+    <string name="splash_logo_cd">شعار متتبع المصروفات</string>
+    <string name="settings_changing_language_message">جارٍ تغيير اللغة...</string>
+    <string name="settings_changing_language_cd">جارٍ تغيير لغة التطبيق</string>
 </resources>

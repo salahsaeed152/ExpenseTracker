@@ -266,6 +266,29 @@ class DataStorePreferencesRepositoryTest {
         }
     }
 
+    @Test
+    fun lastKnownPreferencesIsNullBeforeCollectionAndCachesWithFreshLanguageAfterward() = runTest {
+        val (dataStore, job) = createTempDataStore("cached_prefs.preferences_pb")
+        try {
+            val repository = DataStorePreferencesRepository(dataStore, languageController)
+            assertEquals(null, repository.lastKnownPreferences)
+
+            repository.updateThemeMode(AppThemeMode.DARK)
+            repository.updateDefaultCurrency(Currency.SAR)
+            val observed = repository.preferences.first()
+            assertEquals(AppThemeMode.DARK, observed.themeMode)
+            assertEquals(Currency.SAR, observed.defaultCurrency)
+
+            localeGateway.appLocaleTags = "ar"
+            val cached = repository.lastKnownPreferences
+            assertEquals(AppThemeMode.DARK, cached?.themeMode)
+            assertEquals(Currency.SAR, cached?.defaultCurrency)
+            assertEquals(AppLanguage.ARABIC, cached?.language)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
     private fun createTempDataStore(fileName: String): Pair<DataStore<Preferences>, Job> {
         val job = SupervisorJob()
         val scope = CoroutineScope(Dispatchers.IO + job)

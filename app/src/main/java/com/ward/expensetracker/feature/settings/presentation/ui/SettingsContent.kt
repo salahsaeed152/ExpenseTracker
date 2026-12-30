@@ -150,7 +150,11 @@ fun SettingsContent(
                 .fillMaxSize()
                 .padding(contentPadding)
         ) {
-            if (uiState.activeOperation != null || isExternalOperationActive) {
+            val showInlineProgress = (
+                uiState.activeOperation != null &&
+                    uiState.activeOperation != com.ward.expensetracker.feature.settings.presentation.viewmodel.SettingsOperation.UPDATE_LANGUAGE
+                ) || isExternalOperationActive
+            if (showInlineProgress) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()

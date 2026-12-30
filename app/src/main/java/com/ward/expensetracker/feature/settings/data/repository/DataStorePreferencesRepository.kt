@@ -23,6 +23,12 @@ class DataStorePreferencesRepository @Inject constructor(
     private val appLanguageController: AppLanguageController
 ) : PreferencesRepository {
 
+    @Volatile
+    private var cachedPreferences: AppPreferences? = null
+
+    override val lastKnownPreferences: AppPreferences?
+        get() = cachedPreferences?.copy(language = appLanguageController.getActiveLanguage())
+
     override val preferences: Flow<AppPreferences> = dataStore.data
         .catch { exception ->
             if (exception is IOException) {
@@ -38,7 +44,9 @@ class DataStorePreferencesRepository @Inject constructor(
                 defaultCurrency = prefs[Keys.DEFAULT_CURRENCY]
                     ?.let { code -> Currency.entries.firstOrNull { it.code == code } }
                     ?: Currency.EGP
-            )
+            ).also { resolved ->
+                cachedPreferences = resolved
+            }
         }
 
     override suspend fun updateThemeMode(mode: AppThemeMode) {
