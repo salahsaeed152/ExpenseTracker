@@ -1,20 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Monochrome themed-icon silhouette centered within the 66dp safe zone (21..87) -->
-    <!-- Coins peeking above wallet -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M49,33a6.5,6.5 0 1,0 13,0a6.5,6.5 0 1,0 -13,0zM38.5,35.5a5.5,5.5 0 1,0 11,0a5.5,5.5 0 1,0 -11,0z" />
-    <!-- Wallet body with clasp cutout and bottom-right corner cutout for arrow -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M33,40h38a5,5 0 0,1 5,5v5h-9a4,4 0 0,0 -4,4v4a4,4 0 0,0 4,4h9v4a5,5 0 0,1 -5,5H33a5,5 0 0,1 -5,-5V45a5,5 0 0,1 5,-5zM67,52h9a2,2 0 0,1 2,2v4a2,2 0 0,1 -2,2h-9a2,2 0 0,1 -2,-2v-4a2,2 0 0,1 2,-2zM68.5,56a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0z" />
-    <!-- Upward growth chart arrow -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M52,75l8,-8l5,4l8,-8l-2.5,-2.5L78,59l-1.5,7.5L74,64l-9,9l-5,-4l-6,6z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<group android:scaleX="0.14" android:scaleY="0.14" android:translateX="8.5" android:translateY="8.22">
+<path android:fillColor="#FF000000" android:pathData="M192,240L375,147L424,232Z"/>
+<path android:fillColor="#FF000000" android:pathData="M172,270Q172,249 193,248L432,232Q459,231 460,258V288H395Q373,290 373,310V325Q373,346 395,346H462V395Q460,455 390,478H285V420Q280,385 270,360Q235,340 172,355Z"/>
+<path android:fillColor="#FF000000" android:pathData="M395,306H465V330H395Z"/>
+<path android:fillColor="#FF000000" android:pathData="M142,373a62,21 0,1 0,124 0a62,21 0,1 0,-124 0"/>
+<path android:fillColor="#FF000000" android:pathData="M142,396Q204,430 266,396V412Q204,446 142,412Z"/>
+<path android:fillColor="#FF000000" android:pathData="M142,428Q175,446 208,447V468Q165,466 142,446Z"/>
+<path android:fillColor="#FF000000" android:pathData="M217,450a42,43 0,1 0,84 0a42,43 0,1 0,-84 0"/>
+<path android:fillColor="#FF000000" android:pathData="M503,322C524,424 426,517 312,521C268,523 228,514 202,497C300,512 480,470 503,322Z"/>
+</group>
 </vector>
