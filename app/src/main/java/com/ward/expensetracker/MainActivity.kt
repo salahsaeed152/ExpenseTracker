@@ -30,6 +30,7 @@ import com.ward.expensetracker.ui.theme.ExpenseTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -51,7 +52,7 @@ class MainActivity : AppCompatActivity() {
 
             LaunchedEffect(showSplash) {
                 if (showSplash) {
-                    delay(MIN_SPLASH_DURATION_MS)
+                    delay(MIN_SPLASH_DURATION_MS.milliseconds)
                     minSplashElapsed = true
                 }
             }
