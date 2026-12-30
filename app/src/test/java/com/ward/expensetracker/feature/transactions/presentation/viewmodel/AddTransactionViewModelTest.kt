@@ -18,6 +18,7 @@ import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepo
 import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.repository.*
 import com.ward.expensetracker.feature.transactions.domain.usecase.CreateTransactionUseCase
+import com.ward.expensetracker.feature.transactions.domain.usecase.CreateTransferWithFeeUseCase
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormType
 import java.math.BigDecimal
 import java.time.Instant
@@ -749,7 +750,8 @@ class AddTransactionViewModelTest {
     private fun viewModel() = AddTransactionViewModel(
         observeActiveAccountsUseCase = ObserveActiveAccountsUseCase(accountRepository),
         observeActiveCategoriesUseCase = ObserveActiveCategoriesUseCase(categoryRepository),
-        createTransactionUseCase = CreateTransactionUseCase(transactionRepository)
+        createTransactionUseCase = CreateTransactionUseCase(transactionRepository),
+        createTransferWithFeeUseCase = CreateTransferWithFeeUseCase(transactionRepository)
     ).also { viewModelStore.put("add-${viewModelStore.hashCode()}-${System.identityHashCode(it)}", it) }
 
     private fun account(id: String, currency: Currency) = Account(
@@ -782,6 +784,7 @@ class AddTransactionViewModelTest {
         override suspend fun create(account: Account) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private class FakeCategoryRepository : CategoryRepository {
@@ -796,6 +799,7 @@ class AddTransactionViewModelTest {
         override suspend fun create(category: Category) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private class FakeTransactionRepository : TransactionRepository {
@@ -810,6 +814,16 @@ class AddTransactionViewModelTest {
             createCalls++
             createFailure?.let { throw it }
             created += transaction
+            createGate?.await()
+        }
+        override suspend fun createTransferWithFee(
+            transfer: TransferTransaction,
+            fee: ExpenseTransaction?
+        ) {
+            createCalls++
+            createFailure?.let { throw it }
+            created += transfer
+            if (fee != null) created += fee
             createGate?.await()
         }
         override suspend fun void(id: String, voidedAt: Instant) = Unit

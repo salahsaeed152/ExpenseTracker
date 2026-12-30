@@ -17,7 +17,7 @@ val TealBackgroundLight = Color(0xFFF4F8F7)
 val TealSurfaceLight = Color(0xFFFFFFFF)
 val TealSurfaceVariantLight = Color(0xFFE6EFED)
 val TealOnSurfaceLight = Color(0xFF0F1F1D)
-val TealOnSurfaceVariantLight = Color(0xFF64748B)
+val TealOnSurfaceVariantLight = Color(0xFF475569)
 val TealOutlineLight = Color(0xFFCBD5D3)
 val TealOutlineVariantLight = Color(0xFFE3ECEA)
 

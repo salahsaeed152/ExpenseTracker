@@ -4,6 +4,7 @@ import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 
 data class AccountsUiState(
+    val filter: AccountsFilter = AccountsFilter.ACTIVE,
     val accounts: List<AccountUiModel> = emptyList(),
     val defaultCurrency: Currency = Currency.EGP,
     val isLoading: Boolean = true,
@@ -18,10 +19,16 @@ data class AccountsUiState(
     val openingBalanceMutationError: OpeningBalanceMutationError? = null
 )
 
+enum class AccountsFilter {
+    ACTIVE,
+    ARCHIVED
+}
+
 enum class AccountOperation {
     CREATE,
     UPDATE_NAME,
     ARCHIVE,
+    RESTORE,
     CREATE_OPENING_BALANCE
 }
 
@@ -33,6 +40,7 @@ sealed interface AccountsMutationError {
     data object DuplicateAccount : AccountsMutationError
     data object AccountNotFound : AccountsMutationError
     data object AccountAlreadyArchived : AccountsMutationError
+    data object AccountNotArchived : AccountsMutationError
     data object Unexpected : AccountsMutationError
 }
 

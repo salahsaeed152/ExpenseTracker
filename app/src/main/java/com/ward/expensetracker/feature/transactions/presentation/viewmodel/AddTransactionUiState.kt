@@ -5,6 +5,8 @@ import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiMode
 import com.ward.expensetracker.feature.transactions.presentation.model.CategoryUiModel
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormType
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormValidationError
+import java.time.LocalDate
+import java.time.LocalTime
 
 data class AddTransactionFormState(
     val type: TransactionFormType? = TransactionFormType.EXPENSE,
@@ -16,7 +18,14 @@ data class AddTransactionFormState(
     val noteText: String = "",
     val sourceAccountId: String? = null,
     val destinationAccountId: String? = null,
-    val categoryId: String? = null
+    val categoryId: String? = null,
+    /** Explicit local date selected by the user; null means use submission-time date. */
+    val occurredDate: LocalDate? = null,
+    /** Explicit local time selected by the user; null means use submission-time time. */
+    val occurredTime: LocalTime? = null,
+    val transferFeeAmountText: String = "",
+    val transferFeeCategoryId: String? = null,
+    val transferFeeReportingRateText: String = ""
 )
 
 enum class AmountEntryRequirement {
@@ -31,6 +40,8 @@ enum class AmountEntryRequirement {
 
 data class AddTransactionUiState(
     val form: AddTransactionFormState = AddTransactionFormState(),
+    val defaultOccurredDate: LocalDate? = null,
+    val defaultOccurredTime: LocalTime? = null,
     val accounts: List<AccountUiModel> = emptyList(),
     val categories: List<CategoryUiModel> = emptyList(),
     val isLoadingAccounts: Boolean = true,
@@ -47,6 +58,9 @@ data class AddTransactionUiState(
             TransactionFormType.EXPENSE -> categories.filter { it.type == CategoryType.EXPENSE }
             TransactionFormType.TRANSFER, null -> emptyList()
         }
+
+    val availableExpenseCategories: List<CategoryUiModel>
+        get() = categories.filter { it.type == CategoryType.EXPENSE }
 
     val amountEntryRequirement: AmountEntryRequirement
         get() {
@@ -97,6 +111,13 @@ sealed interface AddTransactionSubmissionError {
     data object CategoryNotFound : AddTransactionSubmissionError
     data object CategoryArchived : AddTransactionSubmissionError
     data object CategoryTypeMismatch : AddTransactionSubmissionError
+    data object TransferFeeParentNotFound : AddTransactionSubmissionError
+    data object TransferFeeParentIsNotTransfer : AddTransactionSubmissionError
+    data object TransferFeeParentVoided : AddTransactionSubmissionError
+    data object TransferFeeSourceAccountMismatch : AddTransactionSubmissionError
+    data object TransferFeeCurrencyMismatch : AddTransactionSubmissionError
+    data object TransferFeeAlreadyExists : AddTransactionSubmissionError
+    data object TransferFeeParentMismatch : AddTransactionSubmissionError
     data object Unexpected : AddTransactionSubmissionError
 }
 

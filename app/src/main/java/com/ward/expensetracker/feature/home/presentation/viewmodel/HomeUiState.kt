@@ -61,7 +61,8 @@ data class HomeTransactionItemUiModel(
     val categoryId: String? = null,
     val primaryMoney: MoneyUiModel? = null,
     val primaryPrefix: String = "",
-    val secondaryMoney: MoneyUiModel? = null
+    val secondaryMoney: MoneyUiModel? = null,
+    val isCategoryArchived: Boolean = false
 )
 
 enum class HomeObservationError {

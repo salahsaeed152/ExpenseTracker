@@ -325,6 +325,11 @@ class ObserveFinancialSummaryUseCaseTest {
 
         override suspend fun create(transaction: Transaction) = Unit
 
+        override suspend fun createTransferWithFee(
+            transfer: TransferTransaction,
+            fee: ExpenseTransaction?
+        ) = Unit
+
         override suspend fun void(id: String, voidedAt: Instant) = Unit
     }
 

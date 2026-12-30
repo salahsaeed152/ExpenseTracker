@@ -20,6 +20,9 @@ interface AccountRepository {
 
     /** Throws [AccountNotFoundException] or [AccountAlreadyArchivedException] as applicable. */
     suspend fun archive(id: String, archivedAt: Instant)
+
+    /** Throws [AccountNotFoundException] or [AccountNotArchivedException] as applicable. */
+    suspend fun unarchive(id: String, unarchivedAt: Instant)
 }
 
 class AccountAlreadyExistsException(accountId: String) :
@@ -30,3 +33,7 @@ class AccountNotFoundException(accountId: String) :
 
 class AccountAlreadyArchivedException(accountId: String) :
     IllegalStateException("Account is already archived: $accountId")
+
+class AccountNotArchivedException(accountId: String) :
+    IllegalStateException("Account is not archived: $accountId")
+

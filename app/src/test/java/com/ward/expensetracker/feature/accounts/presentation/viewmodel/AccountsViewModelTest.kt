@@ -10,6 +10,7 @@ import com.ward.expensetracker.domain.model.Money
 import com.ward.expensetracker.domain.model.OpeningBalance
 import com.ward.expensetracker.domain.model.ReportingRateSnapshot
 import com.ward.expensetracker.domain.model.Transaction
+import com.ward.expensetracker.domain.model.TransferTransaction
 import com.ward.expensetracker.domain.usecase.CalculateAccountBalancesUseCase
 import com.ward.expensetracker.domain.usecase.ObserveAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountAlreadyArchivedException
@@ -26,7 +27,9 @@ import com.ward.expensetracker.feature.accounts.domain.usecase.ArchiveAccountUse
 import com.ward.expensetracker.feature.accounts.domain.usecase.CreateAccountUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.CreateOpeningBalanceUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveActiveAccountsUseCase
+import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllOpeningBalancesUseCase
+import com.ward.expensetracker.feature.accounts.domain.usecase.UnarchiveAccountUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.UpdateAccountNameUseCase
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.settings.domain.model.AppPreferences
@@ -500,7 +503,7 @@ class AccountsViewModelTest {
             assertNull(failed.openingBalancesObservationError)
             assertNull(failed.accounts.single().currentBalanceDisplay)
 
-            val activeCallsBeforeRetry = accountRepository.observeActiveCalls
+            val allAccountsCallsBeforeRetry = accountRepository.observeAllCalls
             val openingCallsBeforeRetry = openingBalanceRepository.observeAllCalls
             val transactionsCallsBeforeRetry = transactionRepository.observeAllCalls
 
@@ -508,9 +511,9 @@ class AccountsViewModelTest {
             viewModel.retry()
             runCurrent()
 
-            assertEquals(activeCallsBeforeRetry, accountRepository.observeActiveCalls)
-            // ObserveAccountBalancesUseCase combines all 3 repositories when restarted,
-            // while the standalone ObserveAllOpeningBalancesUseCase collector stays untouched.
+            // Only ObserveAccountBalancesUseCase restarts (re-subscribing to all 3 repositories);
+            // the standalone accounts observer and standalone opening-balance observer stay untouched.
+            assertEquals(allAccountsCallsBeforeRetry + 1, accountRepository.observeAllCalls)
             assertEquals(openingCallsBeforeRetry + 1, openingBalanceRepository.observeAllCalls)
             assertEquals(transactionsCallsBeforeRetry + 1, transactionRepository.observeAllCalls)
 
@@ -557,14 +560,14 @@ class AccountsViewModelTest {
             assertEquals(AccountsObservationError.Unexpected, failed.openingBalancesObservationError)
             assertEquals("0.00 EGP", failed.accounts.single().currentBalanceDisplay)
 
-            val activeCallsBeforeRetry = accountRepository.observeActiveCalls
+            val allAccountsCallsBeforeRetry = accountRepository.observeAllCalls
             val transactionsCallsBeforeRetry = transactionRepository.observeAllCalls
             val openingCallsBeforeRetry = openingBalanceRepository.observeAllCalls
 
             viewModel.retry()
             runCurrent()
 
-            assertEquals(activeCallsBeforeRetry, accountRepository.observeActiveCalls)
+            assertEquals(allAccountsCallsBeforeRetry, accountRepository.observeAllCalls)
             assertEquals(transactionsCallsBeforeRetry, transactionRepository.observeAllCalls)
             assertEquals(openingCallsBeforeRetry + 1, openingBalanceRepository.observeAllCalls)
 
@@ -817,6 +820,77 @@ class AccountsViewModelTest {
     }
 
     @Test
+    fun unarchiveAccountDelegatesToUseCaseAndClearsMutationError() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        var successCalled = false
+
+        viewModel.unarchiveAccount("cash") { successCalled = true }
+        advanceUntilIdle()
+
+        assertEquals("cash", accountRepository.unarchivedId)
+        assertEquals(1, accountRepository.unarchiveCalls)
+        assertTrue(successCalled)
+        assertNull(viewModel.uiState.value.mutationError)
+        assertNull(viewModel.uiState.value.activeOperation)
+    }
+
+    @Test
+    fun filterSwitchesBetweenActiveAndArchivedAccounts() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+        val active = account(id = "acc-active", name = "Active Account")
+        val archived = account(id = "acc-archived", name = "Archived Account").copy(archivedAt = timestamp)
+        accountRepository.activeAccounts.emit(listOf(active, archived))
+        emitAllBalancesStreams(
+            allAccounts = listOf(active, archived),
+            transactions = emptyList(),
+            openingBalances = emptyList()
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.accounts.size)
+        assertEquals("acc-active", viewModel.uiState.value.accounts.first().id)
+
+        viewModel.setFilter(AccountsFilter.ARCHIVED)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.accounts.size)
+        assertEquals("acc-archived", viewModel.uiState.value.accounts.first().id)
+
+        viewModel.setFilter(AccountsFilter.ACTIVE)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.accounts.size)
+        assertEquals("acc-active", viewModel.uiState.value.accounts.first().id)
+    }
+
+    @Test
+    fun createOpeningBalanceRejectsArchivedAccountWithoutCallingRepository() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        runCurrent()
+        val archived = account(id = "acc-archived", name = "Archived Account").copy(archivedAt = timestamp)
+        accountRepository.activeAccounts.emit(listOf(archived))
+        emitAllBalancesStreams(
+            allAccounts = listOf(archived),
+            transactions = emptyList(),
+            openingBalances = emptyList()
+        )
+        advanceUntilIdle()
+
+        var succeeded = false
+        viewModel.createOpeningBalance("acc-archived", "100.00") { succeeded = true }
+        advanceUntilIdle()
+
+        assertFalse(succeeded)
+        assertEquals(0, openingBalanceRepository.createCalls)
+        assertEquals(
+            OpeningBalanceMutationError.AccountArchived,
+            viewModel.uiState.value.openingBalanceMutationError
+        )
+        assertNull(viewModel.uiState.value.activeOperation)
+    }
+
+    @Test
     fun mapsUnexpectedMutationFailure() = runTest(dispatcher) {
         val viewModel = viewModel()
         accountRepository.mutationFailure = IllegalArgumentException("unexpected")
@@ -883,7 +957,7 @@ class AccountsViewModelTest {
     }
 
     private fun viewModel() = AccountsViewModel(
-        observeActiveAccounts = ObserveActiveAccountsUseCase(accountRepository),
+        observeAllAccounts = ObserveAllAccountsUseCase(accountRepository),
         observeAccountBalances = ObserveAccountBalancesUseCase(
             accountRepository = accountRepository,
             transactionRepository = transactionRepository,
@@ -894,6 +968,7 @@ class AccountsViewModelTest {
         createAccountUseCase = CreateAccountUseCase(accountRepository),
         updateAccountNameUseCase = UpdateAccountNameUseCase(accountRepository),
         archiveAccountUseCase = ArchiveAccountUseCase(accountRepository),
+        unarchiveAccountUseCase = UnarchiveAccountUseCase(accountRepository),
         createOpeningBalanceUseCase = CreateOpeningBalanceUseCase(openingBalanceRepository),
         preferencesRepository = preferencesRepository
     )
@@ -973,6 +1048,7 @@ class AccountsViewModelTest {
         val allAccounts = MutableSharedFlow<List<Account>>(extraBufferCapacity = 4)
         var activeAccountsFlow: Flow<List<Account>> = activeAccounts
         var allAccountsFlow: Flow<List<Account>> = allAccounts
+        var allFlowFactory: ((Int) -> Flow<List<Account>>)? = null
         var observeActiveCalls = 0
         var observeAllCalls = 0
         var mutationFailure: Exception? = null
@@ -987,7 +1063,8 @@ class AccountsViewModelTest {
 
         override fun observeAll(): Flow<List<Account>> {
             observeAllCalls++
-            return allAccountsFlow
+            allFlowFactory?.let { return it(observeAllCalls) }
+            return if (observeAllCalls == 1) activeAccountsFlow else allAccountsFlow
         }
 
         override fun observeActive(): Flow<List<Account>> {
@@ -1016,6 +1093,17 @@ class AccountsViewModelTest {
             archivedId = id
             this.archivedAt = archivedAt
         }
+
+        var unarchiveCalls = 0
+        var unarchivedId: String? = null
+        var unarchivedAt: Instant? = null
+
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) {
+            unarchiveCalls++
+            mutationFailure?.let { throw it }
+            unarchivedId = id
+            this.unarchivedAt = unarchivedAt
+        }
     }
 
     private class FakeTransactionRepository : TransactionRepository {
@@ -1033,6 +1121,7 @@ class AccountsViewModelTest {
 
         override suspend fun getById(id: String): Transaction? = null
         override suspend fun create(transaction: Transaction) = Unit
+        override suspend fun createTransferWithFee(transfer: TransferTransaction, fee: ExpenseTransaction?) = Unit
         override suspend fun void(id: String, voidedAt: Instant) = Unit
     }
 

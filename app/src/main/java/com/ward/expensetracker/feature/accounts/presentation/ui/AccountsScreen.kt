@@ -24,11 +24,13 @@ fun AccountsScreen(
     var accountForOpeningBalance by remember { mutableStateOf<AccountUiModel?>(null) }
     var accountToRename by remember { mutableStateOf<AccountUiModel?>(null) }
     var accountToArchive by remember { mutableStateOf<AccountUiModel?>(null) }
+    var accountToRestore by remember { mutableStateOf<AccountUiModel?>(null) }
 
     AccountsContent(
         uiState = uiState,
         onBack = onBack,
         showBackButton = showBackButton,
+        onFilterChanged = viewModel::setFilter,
         onAddAccount = {
             viewModel.clearMutationError()
             addAccountInitialCurrency = uiState.defaultCurrency
@@ -47,6 +49,10 @@ fun AccountsScreen(
         onArchiveAccount = {
             viewModel.clearMutationError()
             accountToArchive = it
+        },
+        onRestoreAccount = {
+            viewModel.clearMutationError()
+            accountToRestore = it
         },
         onRetryObservation = viewModel::retry,
         onDismissMutationError = viewModel::clearMutationError,
@@ -118,6 +124,20 @@ fun AccountsScreen(
                 accountToArchive = null
             },
             onArchived = { accountToArchive = null }
+        )
+    }
+
+    accountToRestore?.let { account ->
+        RestoreAccountDialog(
+            account = account,
+            uiState = uiState,
+            onRestore = { id, onSuccess -> viewModel.unarchiveAccount(id, onSuccess) },
+            onDismissMutationError = viewModel::clearMutationError,
+            onDismiss = {
+                viewModel.clearMutationError()
+                accountToRestore = null
+            },
+            onRestored = { accountToRestore = null }
         )
     }
 }

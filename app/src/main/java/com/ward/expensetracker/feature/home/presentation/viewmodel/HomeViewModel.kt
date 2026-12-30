@@ -14,7 +14,7 @@ import com.ward.expensetracker.core.presentation.MoneyFormatter
 import com.ward.expensetracker.domain.usecase.ObserveAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase
 import com.ward.expensetracker.feature.accounts.presentation.model.toUiModel
-import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
+import com.ward.expensetracker.feature.categories.domain.usecase.ObserveAllCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
 import com.ward.expensetracker.feature.transactions.presentation.model.toMoneyUiModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 class HomeViewModel @Inject constructor(
     private val observeAllAccountsUseCase: ObserveAllAccountsUseCase,
     private val observeAllTransactionsUseCase: ObserveAllTransactionsUseCase,
-    private val observeActiveCategoriesUseCase: ObserveActiveCategoriesUseCase,
+    private val observeAllCategoriesUseCase: ObserveAllCategoriesUseCase,
     private val observeAccountBalancesUseCase: ObserveAccountBalancesUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -39,7 +39,7 @@ class HomeViewModel @Inject constructor(
 
     private var allAccounts: List<Account> = emptyList()
     private var allTransactions: List<Transaction> = emptyList()
-    private var activeCategories: List<Category> = emptyList()
+    private var allCategories: List<Category> = emptyList()
     private var balancesByAccountId: Map<String, Money> = emptyMap()
     private var totalsByCurrency: Map<Currency, Money> = emptyMap()
 
@@ -146,7 +146,7 @@ class HomeViewModel @Inject constructor(
         categoriesJob?.cancel()
         categoriesError = false
         categoriesJob = viewModelScope.launch {
-            observeActiveCategoriesUseCase()
+            observeAllCategoriesUseCase()
                 .catch { failure ->
                     if (failure is CancellationException) throw failure
                     categoriesError = true
@@ -154,7 +154,7 @@ class HomeViewModel @Inject constructor(
                     rebuildUiState()
                 }
                 .collect { categories ->
-                    activeCategories = categories
+                    allCategories = categories
                     categoriesObserved = true
                     categoriesError = false
                     rebuildUiState()
@@ -185,7 +185,7 @@ class HomeViewModel @Inject constructor(
 
     private fun rebuildUiState() {
         val accountsById = allAccounts.associateBy(Account::id)
-        val categoriesById = activeCategories.associateBy(Category::id)
+        val categoriesById = allCategories.associateBy(Category::id)
         val activeAccounts = allAccounts
             .filter { it.archivedAt == null }
             .map { account ->
@@ -268,10 +268,10 @@ class HomeViewModel @Inject constructor(
         categoriesObserved: Boolean
     ): HomeTransactionItemUiModel = when (this) {
         is IncomeTransaction -> {
+            val resolvedCategory = categoryId?.let(categoriesById::get)
             val title = when {
                 categoryId == null -> HomeTransactionTitle.IncomeDefault
-                categoriesById.containsKey(categoryId) ->
-                    HomeTransactionTitle.Resolved(categoriesById.getValue(categoryId).name)
+                resolvedCategory != null -> HomeTransactionTitle.Resolved(resolvedCategory.name)
                 categoriesObserved -> HomeTransactionTitle.UnavailableCategory
                 else -> HomeTransactionTitle.IncomeDefault
             }
@@ -288,15 +288,16 @@ class HomeViewModel @Inject constructor(
                 categoryId = categoryId,
                 primaryMoney = amount.toMoneyUiModel(),
                 primaryPrefix = "+",
-                secondaryMoney = null
+                secondaryMoney = null,
+                isCategoryArchived = resolvedCategory?.archivedAt != null
             )
         }
 
         is ExpenseTransaction -> {
+            val resolvedCategory = categoriesById[categoryId]
             val title = when {
                 transferFeeForId != null -> HomeTransactionTitle.TransferFee
-                categoriesById.containsKey(categoryId) ->
-                    HomeTransactionTitle.Resolved(categoriesById.getValue(categoryId).name)
+                resolvedCategory != null -> HomeTransactionTitle.Resolved(resolvedCategory.name)
                 categoriesObserved -> HomeTransactionTitle.UnavailableCategory
                 else -> HomeTransactionTitle.ExpenseDefault
             }
@@ -313,7 +314,8 @@ class HomeViewModel @Inject constructor(
                 categoryId = categoryId,
                 primaryMoney = amount.toMoneyUiModel(),
                 primaryPrefix = "-",
-                secondaryMoney = null
+                secondaryMoney = null,
+                isCategoryArchived = transferFeeForId == null && resolvedCategory?.archivedAt != null
             )
         }
 

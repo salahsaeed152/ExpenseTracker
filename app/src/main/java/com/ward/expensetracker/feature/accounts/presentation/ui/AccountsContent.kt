@@ -38,16 +38,24 @@ import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsM
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsObservationError
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsUiState
 
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.platform.testTag
+import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsFilter
+
 @Composable
 fun AccountsContent(
     uiState: AccountsUiState,
     onBack: () -> Unit,
+    onFilterChanged: (AccountsFilter) -> Unit = {},
     onAddAccount: () -> Unit,
     onAccountSelected: (String) -> Unit,
     onAccountActions: (String) -> Unit,
     onSetOpeningBalance: (AccountUiModel) -> Unit,
     onRenameAccount: (AccountUiModel) -> Unit,
     onArchiveAccount: (AccountUiModel) -> Unit,
+    onRestoreAccount: (AccountUiModel) -> Unit = {},
     onRetryObservation: () -> Unit,
     onDismissMutationError: () -> Unit,
     onDismissObservationError: () -> Unit,
@@ -64,6 +72,29 @@ fun AccountsContent(
                 .padding(contentPadding)
         ) {
             AccountsHeader(onBack = onBack, showBackButton = showBackButton)
+            if (uiState.hasObservedAccounts) {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("accounts_filter_row")
+                ) {
+                    SegmentedButton(
+                        selected = uiState.filter == AccountsFilter.ACTIVE,
+                        onClick = { onFilterChanged(AccountsFilter.ACTIVE) },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        modifier = Modifier.testTag("accounts_filter_active"),
+                        label = { Text(stringResource(R.string.accounts_filter_active)) }
+                    )
+                    SegmentedButton(
+                        selected = uiState.filter == AccountsFilter.ARCHIVED,
+                        onClick = { onFilterChanged(AccountsFilter.ARCHIVED) },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        modifier = Modifier.testTag("accounts_filter_archived"),
+                        label = { Text(stringResource(R.string.accounts_filter_archived)) }
+                    )
+                }
+            }
             uiState.mutationError?.let {
                 MutationErrorBanner(it, onDismiss = onDismissMutationError)
             }
@@ -106,7 +137,11 @@ fun AccountsContent(
                             .fillMaxWidth()
                             .weight(1f)
                     ) {
-                        EmptyAccountsState(onAddAccount = onAddAccount)
+                        if (uiState.filter == AccountsFilter.ARCHIVED) {
+                            EmptyArchivedAccountsState()
+                        } else {
+                            EmptyAccountsState(onAddAccount = onAddAccount)
+                        }
                     }
 
                 else ->
@@ -117,6 +152,7 @@ fun AccountsContent(
                     ) {
                         AccountsListState(
                             accounts = uiState.accounts,
+                            filter = uiState.filter,
                             isLoading = uiState.isLoading,
                             canSetOpeningBalance = uiState.hasObservedOpeningBalances &&
                                 uiState.openingBalancesObservationError == null,
@@ -130,6 +166,7 @@ fun AccountsContent(
                             onSetOpeningBalance = onSetOpeningBalance,
                             onRenameAccount = onRenameAccount,
                             onArchiveAccount = onArchiveAccount,
+                            onRestoreAccount = onRestoreAccount,
                             onRetryObservation = onRetryObservation,
                             onDismissObservationError = onDismissObservationError,
                             onDismissBalancesObservationError = onDismissBalancesObservationError,
@@ -256,8 +293,26 @@ private fun EmptyAccountsState(onAddAccount: () -> Unit) {
 }
 
 @Composable
+private fun EmptyArchivedAccountsState() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.accounts_empty_archived),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun AccountsListState(
     accounts: List<AccountUiModel>,
+    filter: AccountsFilter,
     isLoading: Boolean,
     canSetOpeningBalance: Boolean,
     observationError: AccountsObservationError?,
@@ -269,6 +324,7 @@ private fun AccountsListState(
     onSetOpeningBalance: (AccountUiModel) -> Unit,
     onRenameAccount: (AccountUiModel) -> Unit,
     onArchiveAccount: (AccountUiModel) -> Unit,
+    onRestoreAccount: (AccountUiModel) -> Unit,
     onRetryObservation: () -> Unit,
     onDismissObservationError: () -> Unit,
     onDismissBalancesObservationError: () -> Unit,
@@ -310,14 +366,19 @@ private fun AccountsListState(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = onAddAccount) {
-                Text(stringResource(R.string.accounts_action_add))
+        if (filter == AccountsFilter.ACTIVE) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = onAddAccount,
+                    modifier = Modifier.testTag("accounts_add_button")
+                ) {
+                    Text(stringResource(R.string.accounts_action_add))
+                }
             }
         }
 
@@ -334,7 +395,8 @@ private fun AccountsListState(
                     onAccountActions = onAccountActions,
                     onSetOpeningBalance = onSetOpeningBalance,
                     onRename = onRenameAccount,
-                    onArchive = onArchiveAccount
+                    onArchive = onArchiveAccount,
+                    onRestore = onRestoreAccount
                 )
             }
         }

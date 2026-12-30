@@ -93,12 +93,25 @@ class CategoryUseCasesTest {
     }
 
     @Test
+    fun unarchiveCategoryForwardsArguments() = runBlocking {
+        val fake = FakeCategoryRepository()
+        val unarchivedAt = timestamp.plusSeconds(15)
+
+        UnarchiveCategoryUseCase(fake)("category", unarchivedAt)
+
+        assertEquals("category", fake.unarchivedId)
+        assertEquals(unarchivedAt, fake.unarchivedAt)
+        assertEquals(1, fake.unarchiveCalls)
+    }
+
+    @Test
     fun repositoryExceptionsPropagateUnchanged() {
         val failure = IllegalStateException("repository failure")
         val fake = FakeCategoryRepository().apply {
             createFailure = failure
             updateFailure = failure
             archiveFailure = failure
+            unarchiveFailure = failure
             activeCategoriesFlow = flow { throw failure }
             allCategoriesFlow = flow { throw failure }
         }
@@ -111,6 +124,9 @@ class CategoryUseCasesTest {
         })
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
             runBlocking { ArchiveCategoryUseCase(fake)("category", timestamp) }
+        })
+        assertSame(failure, assertThrows(IllegalStateException::class.java) {
+            runBlocking { UnarchiveCategoryUseCase(fake)("category", timestamp) }
         })
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
             runBlocking { ObserveActiveCategoriesUseCase(fake)().toList() }
@@ -142,15 +158,19 @@ class CategoryUseCasesTest {
         var createCalls = 0
         var updateCalls = 0
         var archiveCalls = 0
+        var unarchiveCalls = 0
         var createdCategory: Category? = null
         var updatedId: String? = null
         var updatedName: String? = null
         var updatedAt: Instant? = null
         var archivedId: String? = null
         var archivedAt: Instant? = null
+        var unarchivedId: String? = null
+        var unarchivedAt: Instant? = null
         var createFailure: RuntimeException? = null
         var updateFailure: RuntimeException? = null
         var archiveFailure: RuntimeException? = null
+        var unarchiveFailure: RuntimeException? = null
 
         override fun observeAll(): Flow<List<Category>> {
             observeAllCalls++
@@ -181,6 +201,13 @@ class CategoryUseCasesTest {
             archiveFailure?.let { throw it }
             archivedId = id
             this.archivedAt = archivedAt
+        }
+
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) {
+            unarchiveCalls++
+            unarchiveFailure?.let { throw it }
+            unarchivedId = id
+            this.unarchivedAt = unarchivedAt
         }
     }
 

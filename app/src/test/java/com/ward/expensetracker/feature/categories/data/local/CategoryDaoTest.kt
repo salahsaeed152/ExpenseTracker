@@ -122,6 +122,21 @@ class CategoryDaoTest {
     }
 
     @Test
+    fun unarchiveRequiresExistingArchivedCategoryAndRepeatedUnarchiveReturnsZero() = runBlocking {
+        dao.insert(category().toEntity())
+        val archivedAt = instant.plusSeconds(1)
+        dao.archive("food", archivedAt.toEpochMilli())
+
+        val unarchivedAt = instant.plusSeconds(2)
+        assertEquals(0, dao.unarchive("missing", unarchivedAt.toEpochMilli()))
+        assertEquals(1, dao.unarchive("food", unarchivedAt.toEpochMilli()))
+        assertEquals(0, dao.unarchive("food", unarchivedAt.plusSeconds(1).toEpochMilli()))
+        assertNull(dao.findById("food")?.archivedAtUtc)
+        assertEquals(unarchivedAt.toEpochMilli(), dao.findById("food")?.updatedAtUtc)
+        assertEquals(1, dao.observeActive().first().size)
+    }
+
+    @Test
     fun mapperRejectsUnknownTypeAndInvalidTimestampOrdering() {
         val valid = category().toEntity()
 

@@ -8,6 +8,7 @@ import com.ward.expensetracker.feature.accounts.data.local.toDomain
 import com.ward.expensetracker.feature.accounts.data.local.toEntity
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountAlreadyArchivedException
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountAlreadyExistsException
+import com.ward.expensetracker.feature.accounts.domain.repository.AccountNotArchivedException
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountNotFoundException
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountRepository
 import java.time.Instant
@@ -69,6 +70,23 @@ class RoomAccountRepository @Inject constructor(
             account.copy(updatedAt = archivedAt, archivedAt = archivedAt)
             val rowsChanged = accountDao.archive(id, archivedAt.toEpochMilli())
             ensureUpdatedOneActiveAccount(id, rowsChanged)
+        }
+    }
+
+    override suspend fun unarchive(id: String, unarchivedAt: Instant) {
+        database.withWriteTransaction {
+            val entity = accountDao.findById(id) ?: throw AccountNotFoundException(id)
+            val account = entity.toDomain()
+            if (account.archivedAt == null) throw AccountNotArchivedException(id)
+
+            // Reuse Domain validation so unarchive/update time cannot precede account creation.
+            val updatedAccount = account.copy(updatedAt = unarchivedAt, archivedAt = null)
+            val rowsChanged = accountDao.unarchive(id, updatedAccount.updatedAt.toEpochMilli())
+            if (rowsChanged != 1) {
+                val latest = accountDao.findById(id) ?: throw AccountNotFoundException(id)
+                if (latest.archivedAtUtc == null) throw AccountNotArchivedException(id)
+                error("Account unarchive affected $rowsChanged rows for ID '$id'")
+            }
         }
     }
 

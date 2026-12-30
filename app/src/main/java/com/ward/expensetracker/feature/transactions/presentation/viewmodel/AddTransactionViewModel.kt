@@ -7,17 +7,24 @@ import javax.inject.Inject
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.Category
 import com.ward.expensetracker.domain.model.CategoryType
+import com.ward.expensetracker.domain.model.TransferTransaction
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveActiveAccountsUseCase
 import com.ward.expensetracker.feature.accounts.presentation.model.toUiModel as accountToUiModel
+import com.ward.expensetracker.feature.categories.domain.model.StarterCategoryDefinitions
 import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.repository.*
 import com.ward.expensetracker.feature.transactions.domain.usecase.CreateTransactionUseCase
+import com.ward.expensetracker.feature.transactions.domain.usecase.CreateTransferWithFeeUseCase
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormInput
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormMapper
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormMappingResult
 import com.ward.expensetracker.feature.transactions.presentation.model.TransactionFormType
+import com.ward.expensetracker.feature.transactions.presentation.model.TransferFeeTextState
 import com.ward.expensetracker.feature.transactions.presentation.model.toUiModel as categoryToUiModel
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -33,8 +40,12 @@ import kotlinx.coroutines.launch
 class AddTransactionViewModel @Inject constructor(
     private val observeActiveAccountsUseCase: ObserveActiveAccountsUseCase,
     private val observeActiveCategoriesUseCase: ObserveActiveCategoriesUseCase,
-    private val createTransactionUseCase: CreateTransactionUseCase
+    private val createTransactionUseCase: CreateTransactionUseCase,
+    private val createTransferWithFeeUseCase: CreateTransferWithFeeUseCase
 ) : ViewModel() {
+    internal var nowProvider: () -> Instant = Instant::now
+    internal var zoneIdProvider: () -> ZoneId = ZoneId::systemDefault
+
     private val submissionLock = Any()
     private val _uiState = MutableStateFlow(AddTransactionUiState())
     val uiState: StateFlow<AddTransactionUiState> = _uiState.asStateFlow()
@@ -45,6 +56,7 @@ class AddTransactionViewModel @Inject constructor(
     private var categoryObservationJob: Job? = null
 
     init {
+        syncDefaultDateTime()
         retryAccountsObservation()
         retryCategoriesObservation()
     }
@@ -61,6 +73,7 @@ class AddTransactionViewModel @Inject constructor(
             val afterCurrency = amountCurrency(type, sourceId, destinationId)
             val sameAmountCurrency = beforeCurrency == afterCurrency ||
                 (beforeCurrency == null && afterCurrency == null)
+            val isTransfer = type == TransactionFormType.TRANSFER
 
             current.copy(
                 type = type,
@@ -68,7 +81,7 @@ class AddTransactionViewModel @Inject constructor(
                 destinationAccountId = destinationId,
                 categoryId = if (keepCategory) current.categoryId else null,
                 amountText = current.amountText,
-                receivedAmountText = if (type == TransactionFormType.TRANSFER) {
+                receivedAmountText = if (isTransfer) {
                     current.receivedAmountText.takeIf { transferIsCrossCurrency(sourceId, destinationId) }.orEmpty()
                 } else {
                     ""
@@ -79,8 +92,15 @@ class AddTransactionViewModel @Inject constructor(
                     ""
                 },
                 transferRateText = if (
-                    type == TransactionFormType.TRANSFER && transferIsCrossCurrency(sourceId, destinationId)
-                ) current.transferRateText.takeIf { sameAmountCurrency }.orEmpty() else ""
+                    isTransfer && transferIsCrossCurrency(sourceId, destinationId)
+                ) current.transferRateText.takeIf { sameAmountCurrency }.orEmpty() else "",
+                transferFeeAmountText = if (isTransfer) current.transferFeeAmountText else "",
+                transferFeeCategoryId = if (isTransfer) {
+                    current.transferFeeCategoryId ?: defaultTransferFeeCategoryId()
+                } else {
+                    null
+                },
+                transferFeeReportingRateText = if (isTransfer) current.transferFeeReportingRateText else ""
             )
         }
     }
@@ -101,6 +121,88 @@ class AddTransactionViewModel @Inject constructor(
         if (!canEnterAmount(current)) current else current.copy(transferRateText = text)
     }
 
+    fun updateTransferFeeAmount(text: String) = updateForm { current ->
+        if (current.type != TransactionFormType.TRANSFER || !canEnterAmount(current)) {
+            current
+        } else {
+            val feeState = TransactionFormMapper.classifyTransferFeeText(text)
+            val shouldClearReportingRate =
+                feeState == TransferFeeTextState.EMPTY ||
+                    feeState == TransferFeeTextState.EXACT_ZERO
+            current.copy(
+                transferFeeAmountText = text,
+                transferFeeCategoryId = current.transferFeeCategoryId ?: defaultTransferFeeCategoryId(),
+                transferFeeReportingRateText = if (shouldClearReportingRate) {
+                    ""
+                } else {
+                    current.transferFeeReportingRateText
+                }
+            )
+        }
+    }
+
+    fun selectTransferFeeCategory(id: String?) = updateForm { current ->
+        if (current.type != TransactionFormType.TRANSFER || id == null) {
+            return@updateForm current
+        }
+        val validExpenseCategory = activeCategories.any {
+            it.id == id && it.type == CategoryType.EXPENSE && it.archivedAt == null
+        }
+        if (!validExpenseCategory) current else current.copy(transferFeeCategoryId = id)
+    }
+
+    fun updateTransferFeeReportingRate(text: String) = updateForm { current ->
+        if (current.type != TransactionFormType.TRANSFER || !canEnterAmount(current)) {
+            current
+        } else {
+            current.copy(transferFeeReportingRateText = text)
+        }
+    }
+
+    fun copyTransferRateToFeeReportingRate() = updateForm { current ->
+        if (current.type != TransactionFormType.TRANSFER || !canEnterAmount(current)) {
+            return@updateForm current
+        }
+        val source = activeAccounts.firstOrNull { it.id == current.sourceAccountId }
+            ?: return@updateForm current
+        val destination = activeAccounts.firstOrNull { it.id == current.destinationAccountId }
+            ?: return@updateForm current
+        val canCopy = source.currency != com.ward.expensetracker.domain.model.Currency.EGP &&
+            destination.currency == com.ward.expensetracker.domain.model.Currency.EGP &&
+            current.transferRateText.isNotBlank()
+        if (!canCopy) current else current.copy(transferFeeReportingRateText = current.transferRateText)
+    }
+
+    fun selectOccurredDate(date: LocalDate) = updateForm { current ->
+        val fallbackTime = nowProvider()
+            .atZone(zoneIdProvider())
+            .toLocalTime()
+            .withSecond(0)
+            .withNano(0)
+        current.copy(
+            occurredDate = date,
+            occurredTime = current.occurredTime ?: fallbackTime
+        )
+    }
+
+    fun selectOccurredTime(time: LocalTime) = updateForm { current ->
+        val fallbackDate = nowProvider().atZone(zoneIdProvider()).toLocalDate()
+        current.copy(
+            occurredDate = current.occurredDate ?: fallbackDate,
+            occurredTime = time.withSecond(0).withNano(0)
+        )
+    }
+
+    fun syncDefaultDateTime() {
+        val nowZdt = nowProvider().atZone(zoneIdProvider())
+        _uiState.update { state ->
+            state.copy(
+                defaultOccurredDate = nowZdt.toLocalDate(),
+                defaultOccurredTime = nowZdt.toLocalTime().withSecond(0).withNano(0)
+            )
+        }
+    }
+
     fun updateNote(text: String) = updateForm { it.copy(noteText = text) }
 
     fun selectSourceAccount(id: String?) {
@@ -114,6 +216,7 @@ class AddTransactionViewModel @Inject constructor(
             val firstCurrencySelection = previous == null
             val sameTransferCurrency =
                 selected.currency == activeAccounts.firstOrNull { it.id == current.destinationAccountId }?.currency
+            val isSourceEgp = selected.currency == com.ward.expensetracker.domain.model.Currency.EGP
             current.copy(
                 sourceAccountId = id,
                 reportingRateText = if (
@@ -128,7 +231,17 @@ class AddTransactionViewModel @Inject constructor(
                     (currencyChanged || firstCurrencySelection) &&
                     current.type == TransactionFormType.TRANSFER &&
                     sameTransferCurrency
-                ) "" else current.receivedAmountText
+                ) "" else current.receivedAmountText,
+                transferFeeReportingRateText = if (
+                    current.type == TransactionFormType.TRANSFER &&
+                    (currencyChanged || isSourceEgp ||
+                        (firstCurrencySelection && current.transferFeeReportingRateText.isNotEmpty()))
+                ) "" else current.transferFeeReportingRateText,
+                transferFeeCategoryId = if (current.type == TransactionFormType.TRANSFER) {
+                    current.transferFeeCategoryId ?: defaultTransferFeeCategoryId()
+                } else {
+                    current.transferFeeCategoryId
+                }
             )
         }
     }
@@ -221,6 +334,12 @@ class AddTransactionViewModel @Inject constructor(
 
         val submissionJob = viewModelScope.launch {
             val form = _uiState.value.form
+            val submittedAt = nowProvider()
+            val zoneId = zoneIdProvider()
+
+            val isTransfer = form.type == TransactionFormType.TRANSFER
+            val hasPositiveFee = isTransfer &&
+                TransactionFormMapper.isPositiveDecimalText(form.transferFeeAmountText)
             val input = TransactionFormInput(
                 type = form.type,
                 amountText = form.amountText,
@@ -232,11 +351,25 @@ class AddTransactionViewModel @Inject constructor(
                 destinationAccount = activeAccounts.firstOrNull { it.id == form.destinationAccountId },
                 category = activeCategories.firstOrNull { it.id == form.categoryId },
                 submissionId = UUID.randomUUID(),
-                submittedAt = Instant.now()
+                submittedAt = submittedAt,
+                occurredDate = form.occurredDate,
+                occurredTime = form.occurredTime,
+                zoneId = zoneId,
+                transferFeeAmountText = if (isTransfer) form.transferFeeAmountText else null,
+                transferFeeCategory = if (isTransfer) {
+                    activeCategories.firstOrNull { it.id == form.transferFeeCategoryId }
+                } else {
+                    null
+                },
+                transferFeeReportingRateText = if (hasPositiveFee) {
+                    form.transferFeeReportingRateText
+                } else {
+                    null
+                }
             )
 
-            val transaction = when (val result = TransactionFormMapper.map(input)) {
-                is TransactionFormMappingResult.Success -> result.transaction
+            val mappingResult = when (val result = TransactionFormMapper.map(input)) {
+                is TransactionFormMappingResult.Success -> result
                 is TransactionFormMappingResult.Failure -> {
                     _uiState.update { it.copy(validationError = result.error) }
                     return@launch
@@ -244,7 +377,14 @@ class AddTransactionViewModel @Inject constructor(
             }
 
             try {
-                createTransactionUseCase(transaction)
+                if (mappingResult.transaction is TransferTransaction) {
+                    createTransferWithFeeUseCase(
+                        transfer = mappingResult.transaction,
+                        fee = mappingResult.linkedTransferFee
+                    )
+                } else {
+                    createTransactionUseCase(mappingResult.transaction)
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
@@ -252,9 +392,12 @@ class AddTransactionViewModel @Inject constructor(
                 return@launch
             }
 
+            val resetZdt = nowProvider().atZone(zoneIdProvider())
             _uiState.update {
                 it.copy(
                     form = AddTransactionFormState(),
+                    defaultOccurredDate = resetZdt.toLocalDate(),
+                    defaultOccurredTime = resetZdt.toLocalTime().withSecond(0).withNano(0),
                     validationError = null,
                     submissionError = null
                 )
@@ -307,14 +450,28 @@ class AddTransactionViewModel @Inject constructor(
     }
 
     private fun onCategoriesChanged(categories: List<Category>) {
-        activeCategories = categories
+        val eligibleCategories = categories.filter { it.archivedAt == null }
+        activeCategories = eligibleCategories
         _uiState.update { state ->
             val selected = state.form.categoryId
-            val selectedCategory = categories.firstOrNull { it.id == selected }
+            val selectedCategory = eligibleCategories.firstOrNull { it.id == selected }
             val validForType = selectedCategory != null && state.form.type.accepts(selectedCategory.type)
+            val currentFeeCategoryId = state.form.transferFeeCategoryId
+            val feeCategoryValid = currentFeeCategoryId != null &&
+                eligibleCategories.any {
+                    it.id == currentFeeCategoryId && it.type == CategoryType.EXPENSE
+                }
+            val nextFeeCategoryId = when {
+                state.form.type != TransactionFormType.TRANSFER -> null
+                feeCategoryValid -> currentFeeCategoryId
+                else -> defaultTransferFeeCategoryId()
+            }
             state.copy(
-                categories = categories.map { it.categoryToUiModel() },
-                form = if (selected != null && !validForType) state.form.copy(categoryId = null) else state.form,
+                categories = eligibleCategories.map { it.categoryToUiModel() },
+                form = state.form.copy(
+                    categoryId = if (selected != null && !validForType) null else selected,
+                    transferFeeCategoryId = nextFeeCategoryId
+                ),
                 isLoadingCategories = false,
                 categoriesObservationError = null
             )
@@ -322,9 +479,12 @@ class AddTransactionViewModel @Inject constructor(
     }
 
     private fun updateForm(transform: (AddTransactionFormState) -> AddTransactionFormState) {
+        val nowZdt = nowProvider().atZone(zoneIdProvider())
         _uiState.update { state ->
             if (state.isSubmitting) state else state.copy(
                 form = transform(state.form),
+                defaultOccurredDate = nowZdt.toLocalDate(),
+                defaultOccurredTime = nowZdt.toLocalTime().withSecond(0).withNano(0),
                 validationError = null,
                 submissionError = null
             )
@@ -341,7 +501,8 @@ class AddTransactionViewModel @Inject constructor(
         TransactionFormType.TRANSFER -> form.copy(
             sourceAccountId = null,
             amountText = "",
-            transferRateText = ""
+            transferRateText = "",
+            transferFeeReportingRateText = ""
         )
         null -> form.copy(sourceAccountId = null)
     }
@@ -360,6 +521,13 @@ class AddTransactionViewModel @Inject constructor(
         )
         null -> form.copy(destinationAccountId = null)
     }
+
+    private fun defaultTransferFeeCategoryId(): String? =
+        activeCategories.firstOrNull {
+            it.id == StarterCategoryDefinitions.EXPENSE_FEES_ID &&
+                it.type == CategoryType.EXPENSE &&
+                it.archivedAt == null
+        }?.id
 
     private fun amountCurrency(
         type: TransactionFormType?,
@@ -412,6 +580,13 @@ class AddTransactionViewModel @Inject constructor(
         is ReferencedCategoryNotFoundException -> AddTransactionSubmissionError.CategoryNotFound
         is ReferencedCategoryArchivedException -> AddTransactionSubmissionError.CategoryArchived
         is TransactionCategoryTypeMismatchException -> AddTransactionSubmissionError.CategoryTypeMismatch
+        is TransferFeeParentNotFoundException -> AddTransactionSubmissionError.TransferFeeParentNotFound
+        is TransferFeeParentIsNotTransferException -> AddTransactionSubmissionError.TransferFeeParentIsNotTransfer
+        is TransferFeeParentVoidedException -> AddTransactionSubmissionError.TransferFeeParentVoided
+        is TransferFeeSourceAccountMismatchException -> AddTransactionSubmissionError.TransferFeeSourceAccountMismatch
+        is TransferFeeCurrencyMismatchException -> AddTransactionSubmissionError.TransferFeeCurrencyMismatch
+        is TransferFeeAlreadyExistsException -> AddTransactionSubmissionError.TransferFeeAlreadyExists
+        is TransferFeeParentMismatchException -> AddTransactionSubmissionError.TransferFeeParentMismatch
         else -> AddTransactionSubmissionError.Unexpected
     }
 }

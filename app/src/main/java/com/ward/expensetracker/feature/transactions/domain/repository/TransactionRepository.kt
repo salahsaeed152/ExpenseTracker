@@ -1,6 +1,8 @@
 package com.ward.expensetracker.feature.transactions.domain.repository
 
+import com.ward.expensetracker.domain.model.ExpenseTransaction
 import com.ward.expensetracker.domain.model.Transaction
+import com.ward.expensetracker.domain.model.TransferTransaction
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -14,6 +16,12 @@ interface TransactionRepository {
 
     /** Validates all references and persists the posted transaction atomically. */
     suspend fun create(transaction: Transaction)
+
+    /** Validates and persists a transfer and optional linked fee in one atomic write transaction. */
+    suspend fun createTransferWithFee(
+        transfer: TransferTransaction,
+        fee: ExpenseTransaction?
+    )
 
     /** Voids a posted transaction without changing any other persisted field. */
     suspend fun void(id: String, voidedAt: Instant)
@@ -66,3 +74,6 @@ class TransferFeeCurrencyMismatchException(transactionId: String) :
 
 class TransferFeeAlreadyExistsException(transactionId: String) :
     IllegalStateException("A fee already exists for transfer: $transactionId")
+
+class TransferFeeParentMismatchException(transactionId: String) :
+    IllegalArgumentException("Transfer fee parent ID does not match transfer: $transactionId")

@@ -68,6 +68,36 @@ class RoomTransactionRepository @Inject constructor(
         }
     }
 
+    override suspend fun createTransferWithFee(
+        transfer: TransferTransaction,
+        fee: ExpenseTransaction?
+    ) {
+        database.withWriteTransaction {
+            if (transactionDao.findById(transfer.id) != null) {
+                throw TransactionAlreadyExistsException(transfer.id)
+            }
+            validateAccount(transfer.sourceAccountId, transfer.sentAmount.currency.code)
+            validateAccount(
+                transfer.destinationAccountId,
+                transfer.receivedAmount.currency.code
+            )
+            transactionDao.insert(transfer.toEntity())
+
+            if (fee != null) {
+                if (transactionDao.findById(fee.id) != null) {
+                    throw TransactionAlreadyExistsException(fee.id)
+                }
+                if (fee.transferFeeForId != transfer.id) {
+                    throw TransferFeeParentMismatchException(transfer.id)
+                }
+                validateTransferFee(fee, transfer.id)
+                validateAccount(fee.sourceAccountId, fee.amount.currency.code)
+                validateCategory(fee.categoryId, CategoryType.EXPENSE)
+                transactionDao.insert(fee.toEntity())
+            }
+        }
+    }
+
     override suspend fun void(id: String, voidedAt: Instant) {
         database.withWriteTransaction {
             val row = transactionDao.findById(id) ?: throw TransactionNotFoundException(id)

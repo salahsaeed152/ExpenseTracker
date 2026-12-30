@@ -8,6 +8,7 @@ import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountAlreadyArchivedException
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountAlreadyExistsException
+import com.ward.expensetracker.feature.accounts.domain.repository.AccountNotArchivedException
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountNotFoundException
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -166,6 +167,49 @@ class RoomAccountRepositoryTest {
                 runBlocking { repository.archive("account-1", timestamp.plusMillis(2)) }
             }
         }
+    }
+
+    @Test
+    fun unarchivesArchivedAccountRestoringToActive() = runBlocking {
+        repository.create(account())
+        val archivedAt = timestamp.plusMillis(1)
+        repository.archive("account-1", archivedAt)
+
+        val unarchivedAt = timestamp.plusMillis(2)
+        repository.unarchive("account-1", unarchivedAt)
+
+        val restored = repository.getById("account-1")
+        assertNull(restored?.archivedAt)
+        assertEquals(unarchivedAt, restored?.updatedAt)
+        assertEquals(listOf(restored), repository.observeActive().first())
+    }
+
+    @Test
+    fun unarchivingMissingOrActiveAccountThrowsDomainException() = runBlocking {
+        assertThrows(AccountNotFoundException::class.java) {
+            runBlocking { repository.unarchive("missing", timestamp) }
+        }
+
+        repository.create(account())
+        assertThrows(AccountNotArchivedException::class.java) {
+            runBlocking { repository.unarchive("account-1", timestamp.plusMillis(1)) }
+        }
+        Unit
+    }
+
+    @Test
+    fun unarchiveBeforeCreationIsRejectedWithoutModifyingAccount() = runBlocking {
+        repository.create(account())
+        val archivedAt = timestamp.plusMillis(10)
+        repository.archive("account-1", archivedAt)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.unarchive("account-1", timestamp.minusMillis(1)) }
+        }
+
+        val unchanged = repository.getById("account-1")!!
+        assertEquals(archivedAt, unchanged.archivedAt)
+        assertEquals(archivedAt, unchanged.updatedAt)
     }
 
     private fun account(

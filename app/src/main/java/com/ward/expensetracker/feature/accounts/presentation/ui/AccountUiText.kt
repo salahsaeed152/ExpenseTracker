@@ -26,6 +26,7 @@ internal fun AccountsMutationError.messageRes(
     AccountsMutationError.DuplicateAccount -> R.string.accounts_error_duplicate
     AccountsMutationError.AccountNotFound -> R.string.accounts_error_not_found
     AccountsMutationError.AccountAlreadyArchived -> R.string.accounts_error_already_archived
+    AccountsMutationError.AccountNotArchived -> R.string.accounts_error_not_archived
     AccountsMutationError.Unexpected -> unexpectedRes
 }
 

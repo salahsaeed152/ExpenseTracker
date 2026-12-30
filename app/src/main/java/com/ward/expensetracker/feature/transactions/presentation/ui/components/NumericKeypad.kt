@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -22,8 +23,11 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -65,7 +69,8 @@ fun applyNumericKeypadKey(
 fun NumericKeypad(
     onKeyPressed: (NumericKeypadKey) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    activeTargetStateDescription: String? = null
 ) {
     val rows = listOf(
         listOf(
@@ -94,7 +99,12 @@ fun NumericKeypad(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .testTag("numeric_keypad"),
+                .testTag("numeric_keypad")
+                .semantics {
+                    if (!activeTargetStateDescription.isNullOrBlank()) {
+                        stateDescription = activeTargetStateDescription
+                    }
+                },
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             rows.forEach { row ->
@@ -144,6 +154,7 @@ private fun KeypadButton(
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(48.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(16.dp))
@@ -157,7 +168,12 @@ private fun KeypadButton(
             text = label,
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            modifier = if (key is NumericKeypadKey.Backspace) {
+                Modifier.clearAndSetSemantics {}
+            } else {
+                Modifier.semantics { hideFromAccessibility() }
+            }
         )
     }
 }

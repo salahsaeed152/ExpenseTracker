@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
@@ -32,6 +33,8 @@ import com.ward.expensetracker.feature.accounts.presentation.ui.AccountsScreen
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsViewModel
 import com.ward.expensetracker.feature.home.presentation.ui.HomeScreen
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeViewModel
+import com.ward.expensetracker.feature.reports.presentation.ui.ReportsScreen
+import com.ward.expensetracker.feature.reports.presentation.viewmodel.ReportsViewModel
 import com.ward.expensetracker.feature.settings.presentation.ui.SettingsScreen
 import com.ward.expensetracker.feature.transactions.presentation.ui.AddTransactionScreen
 import com.ward.expensetracker.feature.transactions.presentation.ui.TransactionsScreen
@@ -68,6 +71,12 @@ fun ExpenseTrackerApp(
         }
     }
 
+    val openCategories: () -> Unit = {
+        navController.navigate(AppRoutes.CATEGORIES) {
+            launchSingleTop = true
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -91,7 +100,11 @@ fun ExpenseTrackerApp(
                                 )
                             },
                             label = {
-                                Text(text = stringResource(id = destination.labelRes))
+                                Text(
+                                    text = stringResource(id = destination.labelRes),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -169,6 +182,15 @@ fun ExpenseTrackerApp(
                 }
             }
 
+            composable(route = AppRoutes.REPORTS) {
+                val reportsViewModel: ReportsViewModel = hiltViewModel()
+                ReportsScreen(
+                    viewModel = reportsViewModel,
+                    onAddTransaction = openAddTransaction,
+                    modifier = tabContentModifier
+                )
+            }
+
             composable(
                 route = "${AppRoutes.ACCOUNT_LEDGER}/{accountId}",
                 arguments = listOf(androidx.navigation.navArgument("accountId") { type = androidx.navigation.NavType.StringType })
@@ -212,6 +234,16 @@ fun ExpenseTrackerApp(
                 }
                 SettingsScreen(
                     onBackClick = exitSettings,
+                    onManageCategoriesClick = openCategories,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            composable(route = AppRoutes.CATEGORIES) {
+                val categoriesViewModel: com.ward.expensetracker.feature.categories.presentation.viewmodel.CategoriesViewModel = hiltViewModel()
+                com.ward.expensetracker.feature.categories.presentation.ui.CategoriesScreen(
+                    viewModel = categoriesViewModel,
+                    onBack = { navController.popBackStack() },
                     modifier = Modifier.fillMaxSize()
                 )
             }

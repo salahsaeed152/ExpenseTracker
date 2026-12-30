@@ -50,4 +50,15 @@ interface AccountDao {
         """
     )
     suspend fun archive(id: String, archivedAtUtc: Long): Int
+
+    /** Returns zero when the account does not exist or is not archived. */
+    @Query(
+        """
+        UPDATE accounts
+        SET archivedAtUtc = NULL, updatedAtUtc = :updatedAtUtc
+        WHERE id = :id AND archivedAtUtc IS NOT NULL
+        """
+    )
+    suspend fun unarchive(id: String, updatedAtUtc: Long): Int
 }
+

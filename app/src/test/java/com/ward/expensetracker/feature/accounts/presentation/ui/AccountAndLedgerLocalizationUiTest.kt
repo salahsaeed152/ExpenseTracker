@@ -381,6 +381,77 @@ class AccountAndLedgerLocalizationUiTest {
         composeRule.onNodeWithText("الرصيد الافتتاحي: ${ltrIsolate("-١٬٠٠٠\u066B٠٠ EGP")}").assertIsDisplayed()
     }
 
+    @Test
+    @Config(qualifiers = "en-w412dp-h915dp")
+    fun archivedAccountRow_hidesRenameAndShowsRestore() {
+        val archivedAccount = AccountUiModel(
+            id = "acc-archived",
+            name = "Old Savings",
+            type = AccountType.BANK,
+            currencyCode = "EGP",
+            archivedAt = Instant.parse("2026-04-01T10:00:00Z")
+        )
+
+        composeRule.setContent {
+            ExpenseTrackerTheme {
+                AccountRow(
+                    account = archivedAccount,
+                    canSetOpeningBalance = true,
+                    onAccountSelected = {},
+                    onAccountActions = {},
+                    onSetOpeningBalance = {},
+                    onRename = {},
+                    onArchive = {},
+                    onRestore = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("account_more_button_acc-archived").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("account_restore_acc-archived").assertIsDisplayed()
+        composeRule.onNodeWithText("Rename").assertDoesNotExist()
+        composeRule.onNodeWithTag("account_rename_acc-archived").assertDoesNotExist()
+        composeRule.onNodeWithText("Archive").assertDoesNotExist()
+        composeRule.onNodeWithTag("account_set_opening_balance_acc-archived").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-w412dp-h915dp")
+    fun activeAccountRow_showsRenameAndArchiveWithoutRestore() {
+        val activeAccount = AccountUiModel(
+            id = "acc-active",
+            name = "Main Wallet",
+            type = AccountType.WALLET,
+            currencyCode = "EGP"
+        )
+
+        composeRule.setContent {
+            ExpenseTrackerTheme {
+                AccountRow(
+                    account = activeAccount,
+                    canSetOpeningBalance = false,
+                    onAccountSelected = {},
+                    onAccountActions = {},
+                    onSetOpeningBalance = {},
+                    onRename = {},
+                    onArchive = {},
+                    onRestore = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("account_more_button_acc-active").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("account_rename_acc-active").assertIsDisplayed()
+        composeRule.onNodeWithText("Archive").assertIsDisplayed()
+        composeRule.onNodeWithTag("account_restore_acc-active").assertDoesNotExist()
+    }
+
     private fun assertTalkBackClean(visibleText: String, expectedContentDescription: String) {
         val node = composeRule.onNodeWithText(visibleText, useUnmergedTree = true).fetchSemanticsNode()
         val descriptions = node.config[SemanticsProperties.ContentDescription]

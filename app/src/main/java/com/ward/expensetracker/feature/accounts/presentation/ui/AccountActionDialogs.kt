@@ -177,6 +177,51 @@ fun ArchiveAccountDialog(
 }
 
 @Composable
+fun RestoreAccountDialog(
+    account: AccountUiModel,
+    uiState: AccountsUiState,
+    onRestore: (String, () -> Unit) -> Unit,
+    onDismissMutationError: () -> Unit,
+    onDismiss: () -> Unit,
+    onRestored: () -> Unit
+) {
+    val isMutationActive = uiState.activeOperation != null
+    val message = stringResource(R.string.accounts_dialog_restore_message, account.name)
+
+    AlertDialog(
+        onDismissRequest = { if (!isMutationActive) onDismiss() },
+        title = { Text(stringResource(R.string.accounts_dialog_restore_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(message)
+                uiState.mutationError?.let { error ->
+                    MutationErrorText(error, onDismissMutationError)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onRestore(account.id, onRestored) },
+                enabled = !isMutationActive,
+                modifier = Modifier.testTag("account_restore_confirm_button")
+            ) {
+                Text(
+                    stringResource(
+                        if (isMutationActive) R.string.accounts_action_saving
+                        else R.string.accounts_action_restore
+                    )
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isMutationActive) {
+                Text(stringResource(R.string.accounts_action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
 fun SetOpeningBalanceDialog(
     account: AccountUiModel,
     uiState: AccountsUiState,

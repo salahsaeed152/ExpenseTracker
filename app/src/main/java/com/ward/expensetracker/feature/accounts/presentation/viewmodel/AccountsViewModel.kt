@@ -44,12 +44,13 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AccountsViewModel @Inject constructor(
-    private val observeActiveAccounts: ObserveActiveAccountsUseCase,
+    private val observeAllAccounts: com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase,
     private val observeAccountBalances: ObserveAccountBalancesUseCase,
     private val observeAllOpeningBalances: ObserveAllOpeningBalancesUseCase,
     private val createAccountUseCase: CreateAccountUseCase,
     private val updateAccountNameUseCase: UpdateAccountNameUseCase,
     private val archiveAccountUseCase: ArchiveAccountUseCase,
+    private val unarchiveAccountUseCase: com.ward.expensetracker.feature.accounts.domain.usecase.UnarchiveAccountUseCase,
     private val createOpeningBalanceUseCase: CreateOpeningBalanceUseCase,
     private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
@@ -138,6 +139,17 @@ class AccountsViewModel @Inject constructor(
         }
     }
 
+    fun unarchiveAccount(id: String) {
+        unarchiveAccount(id) {}
+    }
+
+    fun unarchiveAccount(id: String, onSuccess: () -> Unit) {
+        val unarchivedAt = Instant.now()
+        runMutation(AccountOperation.RESTORE, onSuccess) {
+            unarchiveAccountUseCase(id, unarchivedAt)
+        }
+    }
+
     fun createOpeningBalance(accountId: String, amountText: String) {
         createOpeningBalance(accountId, amountText) {}
     }
@@ -167,6 +179,12 @@ class AccountsViewModel @Inject constructor(
             val account = activeAccounts.firstOrNull { it.id == accountId }
             if (account == null) {
                 finishOpeningBalanceValidationFailure(OpeningBalanceMutationError.AccountNotFound)
+                lockReleasedOrHandedOff = true
+                return
+            }
+
+            if (account.archivedAt != null) {
+                finishOpeningBalanceValidationFailure(OpeningBalanceMutationError.AccountArchived)
                 lockReleasedOrHandedOff = true
                 return
             }
@@ -230,6 +248,11 @@ class AccountsViewModel @Inject constructor(
         }
     }
 
+    fun setFilter(filter: AccountsFilter) {
+        _uiState.update { it.copy(filter = filter) }
+        rebuildUiState()
+    }
+
     fun clearError() {
         accountsObservationError = null
         balancesObservationError = null
@@ -272,7 +295,7 @@ class AccountsViewModel @Inject constructor(
         accountsJob?.cancel()
         accountsObservationError = null
         accountsJob = viewModelScope.launch {
-            observeActiveAccounts()
+            observeAllAccounts()
                 .catch { failure ->
                     if (failure is CancellationException) throw failure
                     accountsObservationError = AccountsObservationError.Unexpected
@@ -342,7 +365,13 @@ class AccountsViewModel @Inject constructor(
     }
 
     private fun rebuildUiState() {
-        val accountItems = activeAccounts.map { account ->
+        val currentState = _uiState.value
+        val displayedAccounts = when (currentState.filter) {
+            AccountsFilter.ACTIVE -> activeAccounts.filter { it.archivedAt == null }
+            AccountsFilter.ARCHIVED -> activeAccounts.filter { it.archivedAt != null }
+        }
+
+        val accountItems = displayedAccounts.map { account ->
             val currentBalanceMoney = if (balancesObserved) {
                 balancesByAccountId[account.id]
                     ?.takeIf { it.currency == account.currency }
@@ -434,6 +463,7 @@ class AccountsViewModel @Inject constructor(
         is AccountAlreadyExistsException -> AccountsMutationError.DuplicateAccount
         is AccountNotFoundException -> AccountsMutationError.AccountNotFound
         is AccountAlreadyArchivedException -> AccountsMutationError.AccountAlreadyArchived
+        is com.ward.expensetracker.feature.accounts.domain.repository.AccountNotArchivedException -> AccountsMutationError.AccountNotArchived
         else -> AccountsMutationError.Unexpected
     }
 

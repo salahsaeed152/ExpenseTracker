@@ -13,6 +13,7 @@ import com.ward.expensetracker.domain.model.MultipleOpeningBalancesException
 import com.ward.expensetracker.domain.model.OpeningBalance
 import com.ward.expensetracker.domain.model.ReportingRateSnapshot
 import com.ward.expensetracker.domain.model.Transaction
+import com.ward.expensetracker.domain.model.TransferTransaction
 import com.ward.expensetracker.domain.model.UnknownAccountReferenceException
 import com.ward.expensetracker.feature.accounts.domain.repository.AccountRepository
 import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalanceRepository
@@ -554,6 +555,8 @@ class ObserveAccountBalancesUseCaseTest {
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
 
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private class FakeTransactionRepository(
@@ -575,6 +578,11 @@ class ObserveAccountBalancesUseCaseTest {
         override suspend fun getById(id: String): Transaction? = null
 
         override suspend fun create(transaction: Transaction) = Unit
+
+        override suspend fun createTransferWithFee(
+            transfer: TransferTransaction,
+            fee: ExpenseTransaction?
+        ) = Unit
 
         override suspend fun void(id: String, voidedAt: Instant) = Unit
     }

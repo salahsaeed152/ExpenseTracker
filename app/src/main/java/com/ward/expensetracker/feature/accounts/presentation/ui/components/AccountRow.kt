@@ -44,10 +44,12 @@ fun AccountRow(
     onAccountActions: (String) -> Unit,
     onSetOpeningBalance: (AccountUiModel) -> Unit,
     onRename: (AccountUiModel) -> Unit,
-    onArchive: (AccountUiModel) -> Unit
+    onArchive: (AccountUiModel) -> Unit,
+    onRestore: (AccountUiModel) -> Unit = {}
 ) {
     var actionsExpanded by remember(account.id) { mutableStateOf(false) }
-    val showSetOpeningBalance = canSetOpeningBalance && !account.hasOpeningBalance
+    val isArchived = account.archivedAt != null
+    val showSetOpeningBalance = canSetOpeningBalance && !account.hasOpeningBalance && !isArchived
     val setOpeningBalanceCd = stringResource(
         R.string.accounts_action_set_opening_balance_cd,
         account.name
@@ -55,6 +57,7 @@ fun AccountRow(
     val moreActionsCd = stringResource(R.string.accounts_action_more_cd, account.name)
     val renameCd = stringResource(R.string.accounts_action_rename_cd, account.name)
     val archiveCd = stringResource(R.string.accounts_action_archive_cd, account.name)
+    val restoreCd = stringResource(R.string.accounts_action_restore)
     val accountTypeLabel = stringResource(account.type.labelRes())
     val locale = LocalLocale.current.platformLocale
     val currentBalanceText = remember(
@@ -188,26 +191,43 @@ fun AccountRow(
                                 }
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.accounts_action_rename)) },
-                        onClick = {
-                            actionsExpanded = false
-                            onRename(account)
-                        },
-                        modifier = Modifier.semantics {
-                            contentDescription = renameCd
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.accounts_action_archive)) },
-                        onClick = {
-                            actionsExpanded = false
-                            onArchive(account)
-                        },
-                        modifier = Modifier.semantics {
-                            contentDescription = archiveCd
-                        }
-                    )
+                    if (isArchived) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.accounts_action_restore)) },
+                            onClick = {
+                                actionsExpanded = false
+                                onRestore(account)
+                            },
+                            modifier = Modifier
+                                .testTag("account_restore_${account.id}")
+                                .semantics {
+                                    contentDescription = restoreCd
+                                }
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.accounts_action_rename)) },
+                            onClick = {
+                                actionsExpanded = false
+                                onRename(account)
+                            },
+                            modifier = Modifier
+                                .testTag("account_rename_${account.id}")
+                                .semantics {
+                                    contentDescription = renameCd
+                                }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.accounts_action_archive)) },
+                            onClick = {
+                                actionsExpanded = false
+                                onArchive(account)
+                            },
+                            modifier = Modifier.semantics {
+                                contentDescription = archiveCd
+                            }
+                        )
+                    }
                 }
             }
         }

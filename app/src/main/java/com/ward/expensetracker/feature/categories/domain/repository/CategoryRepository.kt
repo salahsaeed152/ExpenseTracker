@@ -17,6 +17,9 @@ interface CategoryRepository {
 
     /** Throws [CategoryNotFoundException] or [CategoryAlreadyArchivedException] as applicable. */
     suspend fun archive(id: String, archivedAt: Instant)
+
+    /** Throws [CategoryNotFoundException] or [CategoryNotArchivedException] as applicable. */
+    suspend fun unarchive(id: String, unarchivedAt: Instant)
 }
 
 class CategoryAlreadyExistsException(categoryId: String) :
@@ -27,3 +30,7 @@ class CategoryNotFoundException(categoryId: String) :
 
 class CategoryAlreadyArchivedException(categoryId: String) :
     IllegalStateException("Category is already archived: $categoryId")
+
+class CategoryNotArchivedException(categoryId: String) :
+    IllegalStateException("Category is not archived: $categoryId")
+

@@ -586,6 +586,10 @@ private class FakeTransactionRepository(
         flow.value = flow.value + transaction
     }
 
+    override suspend fun createTransferWithFee(transfer: TransferTransaction, fee: ExpenseTransaction?) {
+        flow.value = if (fee != null) flow.value + transfer + fee else flow.value + transfer
+    }
+
     override suspend fun void(id: String, voidedAt: Instant) {
         flow.value = flow.value.map { tx ->
             if (tx.id != id) {
@@ -611,6 +615,7 @@ private class FakeAccountRepository(
     override suspend fun create(account: Account) = Unit
     override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
     override suspend fun archive(id: String, archivedAt: Instant) = Unit
+    override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
 }
 
 private class FakeCategoryRepository(
@@ -622,4 +627,5 @@ private class FakeCategoryRepository(
     override suspend fun create(category: Category) = Unit
     override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
     override suspend fun archive(id: String, archivedAt: Instant) = Unit
+    override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
 }

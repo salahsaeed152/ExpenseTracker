@@ -403,6 +403,413 @@ class TransactionFormMapperTest {
         assertEquals(incomeCategory.id, mapped.categoryId)
     }
 
+    @Test
+    fun separateOccurredAtAndCreatedAtKeepRateSnapshotTimestampsAtSubmittedAt() {
+        val occurredAt = Instant.parse("2026-12-10T08:30:00Z")
+        val submittedAt = Instant.parse("2026-12-16T10:00:00Z")
+
+        val expense = success(
+            map(
+                type = TransactionFormType.EXPENSE,
+                amountText = "10",
+                sourceAccount = account("usd", Currency.USD),
+                category = category(),
+                reportingRateText = "50.25",
+                submittedAt = submittedAt,
+                occurredAt = occurredAt
+            )
+        ) as ExpenseTransaction
+        assertEquals(occurredAt, expense.occurredAt)
+        assertEquals(submittedAt, expense.createdAt)
+        assertEquals(submittedAt, expense.reportingRate.recordedAt)
+
+        val transfer = success(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "10",
+                receivedAmountText = "500",
+                transferRateText = "50",
+                sourceAccount = account("usd", Currency.USD),
+                destinationAccount = account("egp", Currency.EGP),
+                submittedAt = submittedAt,
+                occurredAt = occurredAt
+            )
+        ) as TransferTransaction
+        assertEquals(occurredAt, transfer.occurredAt)
+        assertEquals(submittedAt, transfer.createdAt)
+        assertEquals(submittedAt, transfer.appliedRate?.appliedAt)
+    }
+
+    @Test
+    fun rejectsFutureOccurredAtAndAcceptsEqualToSubmittedAt() {
+        val submittedAt = Instant.parse("2026-12-16T10:00:00Z")
+        assertError(
+            map(
+                type = TransactionFormType.INCOME,
+                amountText = "10",
+                destinationAccount = account("cash", Currency.EGP),
+                submittedAt = submittedAt,
+                occurredAt = submittedAt.plusSeconds(1)
+            ),
+            TransactionFormValidationError.FutureTimestamp
+        )
+
+        val exact = success(
+            map(
+                type = TransactionFormType.INCOME,
+                amountText = "10",
+                destinationAccount = account("cash", Currency.EGP),
+                submittedAt = submittedAt,
+                occurredAt = submittedAt
+            )
+        )
+        assertEquals(submittedAt, exact.occurredAt)
+    }
+
+    @Test
+    fun transferFeeEmptyOrZeroProducesNoFeeWhileOrphanFeeRateIsRejected() {
+        val source = account("usd", Currency.USD)
+        val destination = account("egp", Currency.EGP)
+        listOf(null, "", "   ", "0", "0.00").forEach { feeText ->
+            val result = map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "10",
+                receivedAmountText = "500",
+                transferRateText = "50",
+                sourceAccount = source,
+                destinationAccount = destination,
+                transferFeeAmountText = feeText
+            ) as TransactionFormMappingResult.Success
+            assertNull(result.linkedTransferFee)
+        }
+
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "10",
+                receivedAmountText = "500",
+                transferRateText = "50",
+                sourceAccount = source,
+                destinationAccount = destination,
+                transferFeeAmountText = "0",
+                transferFeeReportingRateText = "50"
+            ),
+            TransactionFormValidationError.IrrelevantField(TransactionFormField.TRANSFER_FEE_REPORTING_RATE)
+        )
+    }
+
+    @Test
+    fun transferFeeValidatesNegativeMalformedOverflowAndRoundsToZero() {
+        val egpSource = account("cash", Currency.EGP)
+        val egpDestination = account("bank", Currency.EGP)
+        val feesCategory = category(id = "seed-expense-fees", type = CategoryType.EXPENSE)
+
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                sourceAccount = egpSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "-1",
+                transferFeeCategory = feesCategory
+            ),
+            TransactionFormValidationError.NegativeTransferFee
+        )
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                sourceAccount = egpSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "abc",
+                transferFeeCategory = feesCategory
+            ),
+            TransactionFormValidationError.InvalidDecimal(TransactionFormField.TRANSFER_FEE)
+        )
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                sourceAccount = egpSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "99999999999999999999",
+                transferFeeCategory = feesCategory
+            ),
+            TransactionFormValidationError.AmountOverflow(TransactionFormField.TRANSFER_FEE)
+        )
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                sourceAccount = egpSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "0.001",
+                transferFeeCategory = feesCategory
+            ),
+            TransactionFormValidationError.AmountRoundsToZero(TransactionFormField.TRANSFER_FEE)
+        )
+    }
+
+    @Test
+    fun positiveTransferFeeRequiresExpenseCategoryAndMatchesParentTimestampsAndCurrency() {
+        val feeId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+        val occurredAt = Instant.parse("2026-12-12T09:00:00Z")
+        val submittedAt = Instant.parse("2026-12-16T10:00:00Z")
+        val egpSource = account("cash", Currency.EGP)
+        val egpDestination = account("bank", Currency.EGP)
+        val usdSource = account("usd", Currency.USD)
+        val feesCategory = category(id = "seed-expense-fees", type = CategoryType.EXPENSE)
+        val incomeCategory = category(id = "salary", type = CategoryType.INCOME)
+
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                sourceAccount = egpSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "5",
+                transferFeeCategory = null
+            ),
+            TransactionFormValidationError.MissingRequiredField(TransactionFormField.TRANSFER_FEE_CATEGORY)
+        )
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                sourceAccount = egpSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "5",
+                transferFeeCategory = incomeCategory
+            ),
+            TransactionFormValidationError.InvalidFeeCategoryType
+        )
+        assertError(
+            map(
+                type = TransactionFormType.TRANSFER,
+                amountText = "100",
+                receivedAmountText = "5000",
+                transferRateText = "50",
+                sourceAccount = usdSource,
+                destinationAccount = egpDestination,
+                transferFeeAmountText = "2",
+                transferFeeCategory = feesCategory,
+                transferFeeReportingRateText = null
+            ),
+            TransactionFormValidationError.MissingRequiredField(TransactionFormField.TRANSFER_FEE_REPORTING_RATE)
+        )
+
+        val egpResult = map(
+            type = TransactionFormType.TRANSFER,
+            amountText = "100",
+            sourceAccount = egpSource,
+            destinationAccount = egpDestination,
+            submittedAt = submittedAt,
+            occurredAt = occurredAt,
+            transferFeeAmountText = "2.50",
+            transferFeeCategory = feesCategory,
+            transferFeeSubmissionId = feeId
+        ) as TransactionFormMappingResult.Success
+        val egpFee = egpResult.linkedTransferFee!!
+        assertEquals(feeId.toString(), egpFee.id)
+        assertEquals(egpResult.transaction.id, egpFee.transferFeeForId)
+        assertEquals(egpSource.id, egpFee.sourceAccountId)
+        assertEquals(Money(250L, Currency.EGP), egpFee.amount)
+        assertEquals(BigDecimal.ONE, egpFee.reportingRate.egpPerUnit)
+        assertEquals(occurredAt, egpFee.occurredAt)
+        assertEquals(submittedAt, egpFee.createdAt)
+        assertEquals(submittedAt, egpFee.reportingRate.recordedAt)
+        assertNull(egpFee.note)
+
+        val usdResult = map(
+            type = TransactionFormType.TRANSFER,
+            amountText = "100",
+            receivedAmountText = "5000",
+            transferRateText = "50",
+            sourceAccount = usdSource,
+            destinationAccount = egpDestination,
+            submittedAt = submittedAt,
+            occurredAt = occurredAt,
+            transferFeeAmountText = "2",
+            transferFeeCategory = feesCategory,
+            transferFeeReportingRateText = "51.5",
+            transferFeeSubmissionId = feeId
+        ) as TransactionFormMappingResult.Success
+        val usdFee = usdResult.linkedTransferFee!!
+        assertEquals(Money(200L, Currency.USD), usdFee.amount)
+        assertEquals(BigDecimal("51.5"), usdFee.reportingRate.egpPerUnit)
+        assertEquals(submittedAt, usdFee.reportingRate.recordedAt)
+    }
+
+    @Test
+    fun nonTransferTypesRejectTransferFeeFields() {
+        val cash = account("cash", Currency.EGP)
+        val feesCategory = category(id = "seed-expense-fees", type = CategoryType.EXPENSE)
+
+        assertError(
+            map(
+                type = TransactionFormType.EXPENSE,
+                amountText = "10",
+                sourceAccount = cash,
+                category = feesCategory,
+                transferFeeAmountText = "1"
+            ),
+            TransactionFormValidationError.IrrelevantField(TransactionFormField.TRANSFER_FEE)
+        )
+        assertError(
+            map(
+                type = TransactionFormType.INCOME,
+                amountText = "10",
+                destinationAccount = cash,
+                transferFeeCategory = feesCategory
+            ),
+            TransactionFormValidationError.IrrelevantField(TransactionFormField.TRANSFER_FEE_CATEGORY)
+        )
+        assertError(
+            map(
+                type = TransactionFormType.EXPENSE,
+                amountText = "10",
+                sourceAccount = cash,
+                category = feesCategory,
+                transferFeeReportingRateText = "50"
+            ),
+            TransactionFormValidationError.IrrelevantField(TransactionFormField.TRANSFER_FEE_REPORTING_RATE)
+        )
+    }
+
+    @Test
+    fun incompleteZeroDecimalTransferFeeIsRejectedInsteadOfDiscarded() {
+        val source = account("cash", Currency.EGP)
+        val destination = account("bank", Currency.EGP)
+        val feesCategory = category(id = "seed-expense-fees", type = CategoryType.EXPENSE)
+
+        listOf("0.", "00.", ".0").forEach { incomplete ->
+            assertError(
+                map(
+                    type = TransactionFormType.TRANSFER,
+                    amountText = "100",
+                    sourceAccount = source,
+                    destinationAccount = destination,
+                    transferFeeAmountText = incomplete,
+                    transferFeeCategory = feesCategory
+                ),
+                TransactionFormValidationError.InvalidDecimal(TransactionFormField.TRANSFER_FEE)
+            )
+        }
+    }
+
+    @Test
+    fun enforcesDeterministicValidationPrecedenceOrder() {
+        val cash = account("cash", Currency.EGP)
+        val bank = account("bank", Currency.EGP)
+        val usd = account("usd", Currency.USD)
+        val ny = java.time.ZoneId.of("America/New_York")
+        val submittedAt = Instant.parse("2026-07-01T12:00:00Z")
+
+        // 1. Type beats account, amount, occurredAt, and fee errors.
+        assertError(
+            TransactionFormMapper.map(
+                TransactionFormInput(
+                    type = null,
+                    amountText = "",
+                    submissionId = id,
+                    submittedAt = submittedAt,
+                    occurredAt = submittedAt.plusSeconds(60),
+                    transferFeeAmountText = "-1"
+                )
+            ),
+            TransactionFormValidationError.MissingRequiredField(TransactionFormField.TYPE)
+        )
+
+        // 2. Account selection/constraints beat amount, occurredAt, and fee errors.
+        assertError(
+            TransactionFormMapper.map(
+                TransactionFormInput(
+                    type = TransactionFormType.TRANSFER,
+                    amountText = "",
+                    sourceAccount = cash,
+                    destinationAccount = cash,
+                    submissionId = id,
+                    submittedAt = submittedAt,
+                    occurredAt = submittedAt.plusSeconds(60),
+                    transferFeeAmountText = "-1"
+                )
+            ),
+            TransactionFormValidationError.SameAccountTransfer
+        )
+
+        // 3. Amount beats occurredAt (future or DST gap), transfer fee, and expense category.
+        assertError(
+            TransactionFormMapper.map(
+                TransactionFormInput(
+                    type = TransactionFormType.EXPENSE,
+                    amountText = "",
+                    sourceAccount = cash,
+                    category = null,
+                    submissionId = id,
+                    submittedAt = submittedAt,
+                    occurredDate = java.time.LocalDate.of(2026, 3, 8),
+                    occurredTime = java.time.LocalTime.of(2, 30),
+                    zoneId = ny
+                )
+            ),
+            TransactionFormValidationError.MissingRequiredField(TransactionFormField.AMOUNT)
+        )
+
+        // 4. OccurredAt (DST gap and future timestamp) beats transfer fee and remaining business rules.
+        assertError(
+            TransactionFormMapper.map(
+                TransactionFormInput(
+                    type = TransactionFormType.TRANSFER,
+                    amountText = "100",
+                    sourceAccount = cash,
+                    destinationAccount = usd,
+                    receivedAmountText = "",
+                    transferRateText = "",
+                    submissionId = id,
+                    submittedAt = submittedAt,
+                    occurredDate = java.time.LocalDate.of(2026, 3, 8),
+                    occurredTime = java.time.LocalTime.of(2, 30),
+                    zoneId = ny,
+                    transferFeeAmountText = "-1"
+                )
+            ),
+            TransactionFormValidationError.InvalidLocalTimeGap
+        )
+        assertError(
+            TransactionFormMapper.map(
+                TransactionFormInput(
+                    type = TransactionFormType.TRANSFER,
+                    amountText = "100",
+                    sourceAccount = cash,
+                    destinationAccount = bank,
+                    submissionId = id,
+                    submittedAt = submittedAt,
+                    occurredAt = submittedAt.plusSeconds(60),
+                    transferFeeAmountText = "-1"
+                )
+            ),
+            TransactionFormValidationError.FutureTimestamp
+        )
+
+        // 5. Transfer fee beats remaining cross-currency business validations (received amount / rate).
+        assertError(
+            TransactionFormMapper.map(
+                TransactionFormInput(
+                    type = TransactionFormType.TRANSFER,
+                    amountText = "100",
+                    sourceAccount = cash,
+                    destinationAccount = usd,
+                    receivedAmountText = "",
+                    transferRateText = "",
+                    submissionId = id,
+                    submittedAt = submittedAt,
+                    transferFeeAmountText = "0."
+                )
+            ),
+            TransactionFormValidationError.InvalidDecimal(TransactionFormField.TRANSFER_FEE)
+        )
+    }
+
     private fun map(
         type: TransactionFormType? = TransactionFormType.INCOME,
         amountText: String? = "1",
@@ -414,7 +821,12 @@ class TransactionFormMapperTest {
         destinationAccount: Account? = null,
         category: Category? = null,
         submissionId: UUID = id,
-        submittedAt: Instant = timestamp
+        submittedAt: Instant = timestamp,
+        occurredAt: Instant = submittedAt,
+        transferFeeAmountText: String? = null,
+        transferFeeCategory: Category? = null,
+        transferFeeReportingRateText: String? = null,
+        transferFeeSubmissionId: UUID? = null
     ) = TransactionFormMapper.map(
         TransactionFormInput(
             type = type,
@@ -427,7 +839,12 @@ class TransactionFormMapperTest {
             destinationAccount = destinationAccount,
             category = category,
             submissionId = submissionId,
-            submittedAt = submittedAt
+            submittedAt = submittedAt,
+            occurredAt = occurredAt,
+            transferFeeAmountText = transferFeeAmountText,
+            transferFeeCategory = transferFeeCategory,
+            transferFeeReportingRateText = transferFeeReportingRateText,
+            transferFeeSubmissionId = transferFeeSubmissionId
         )
     )
 

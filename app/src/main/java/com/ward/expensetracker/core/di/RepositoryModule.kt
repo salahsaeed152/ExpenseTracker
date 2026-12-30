@@ -14,6 +14,8 @@ import com.ward.expensetracker.feature.backup.domain.repository.BackupRestoreRep
 import com.ward.expensetracker.feature.backup.domain.repository.BackupSerializer
 import com.ward.expensetracker.feature.categories.data.repository.RoomCategoryRepository
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
+import com.ward.expensetracker.feature.reports.data.repository.RoomReportSnapshotRepository
+import com.ward.expensetracker.feature.reports.domain.repository.ReportSnapshotRepository
 import com.ward.expensetracker.feature.settings.data.repository.DataStorePreferencesRepository
 import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
 import com.ward.expensetracker.feature.transactions.data.repository.RoomTransactionRepository
@@ -80,4 +82,10 @@ abstract class RepositoryModule {
     abstract fun bindBackupRestoreRepository(
         repository: RoomBackupRestoreRepository
     ): BackupRestoreRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReportSnapshotRepository(
+        repository: RoomReportSnapshotRepository
+    ): ReportSnapshotRepository
 }

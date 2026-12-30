@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,6 +97,7 @@ fun SettingsContent(
     onDismissSaveError: () -> Unit,
     modifier: Modifier = Modifier,
     isExternalOperationActive: Boolean = false,
+    onManageCategoriesClick: () -> Unit = {},
     backupSection: (@Composable (controlsEnabled: Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -212,6 +214,11 @@ fun SettingsContent(
                                 onDefaultCurrencySelected = onDefaultCurrencySelected
                             )
                         }
+
+                        CategoriesSection(
+                            controlsEnabled = controlsEnabled,
+                            onManageCategoriesClick = onManageCategoriesClick
+                        )
 
                         backupSection?.invoke(controlsEnabled)
 
@@ -675,6 +682,84 @@ private fun AppThemeMode.labelRes(): Int = when (this) {
     AppThemeMode.LIGHT -> R.string.settings_theme_light
     AppThemeMode.DARK -> R.string.settings_theme_dark
 }
+
+@Composable
+private fun CategoriesSection(
+    controlsEnabled: Boolean,
+    onManageCategoriesClick: () -> Unit
+) {
+    val forwardArrowIcon = remember { autoMirroredForwardArrowIcon() }
+    val manageCd = stringResource(R.string.categories_manage_title)
+
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+        SettingsSectionHeader(title = stringResource(R.string.categories_title))
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("settings_categories_card"),
+            shape = AppShapes.Card,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(AppBorder.Thin, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        enabled = controlsEnabled,
+                        onClick = onManageCategoriesClick
+                    )
+                    .padding(AppSpacing.Standard),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)
+                ) {
+                    Text(
+                        text = stringResource(R.string.categories_manage_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.categories_manage_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = forwardArrowIcon,
+                    contentDescription = manageCd,
+                    modifier = Modifier.size(AppSize.IconStandard),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+private fun autoMirroredForwardArrowIcon(): ImageVector = ImageVector.Builder(
+    name = "AutoMirroredArrowForward",
+    defaultWidth = AppSize.IconStandard,
+    defaultHeight = AppSize.IconStandard,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+    autoMirror = true
+).apply {
+    path(fill = SolidColor(androidx.compose.ui.graphics.Color.Black)) {
+        moveTo(12f, 4f)
+        lineToRelative(-1.41f, 1.41f)
+        lineTo(16.17f, 11f)
+        horizontalLineTo(4f)
+        verticalLineToRelative(2f)
+        horizontalLineToRelative(12.17f)
+        lineToRelative(-5.58f, 5.59f)
+        lineTo(12f, 20f)
+        lineToRelative(8f, -8f)
+        close()
+    }
+}.build()
 
 private fun autoMirroredBackArrowIcon(): ImageVector = ImageVector.Builder(
     name = "AutoMirroredArrowBack",

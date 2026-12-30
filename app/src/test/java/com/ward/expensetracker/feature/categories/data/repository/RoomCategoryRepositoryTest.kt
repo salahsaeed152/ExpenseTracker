@@ -10,6 +10,7 @@ import com.ward.expensetracker.feature.categories.data.local.toDomain
 import com.ward.expensetracker.feature.categories.data.local.toEntity
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryAlreadyArchivedException
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryAlreadyExistsException
+import com.ward.expensetracker.feature.categories.domain.repository.CategoryNotArchivedException
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryNotFoundException
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -134,6 +135,50 @@ class RoomCategoryRepositoryTest {
             database.categoryDao().findById(original.id)?.toDomain()
         )
         assertEquals(emptyList<Category>(), repository.observeActive().first())
+    }
+
+    @Test
+    fun unarchivesArchivedCategoryRestoringToActive() = runBlocking {
+        val original = category()
+        repository.create(original)
+        val archivedAt = timestamp.plusSeconds(1)
+        repository.archive(original.id, archivedAt)
+
+        val unarchivedAt = timestamp.plusSeconds(2)
+        repository.unarchive(original.id, unarchivedAt)
+
+        val restored = database.categoryDao().findById(original.id)?.toDomain()
+        assertEquals(original.copy(updatedAt = unarchivedAt, archivedAt = null), restored)
+        assertEquals(listOf(restored), repository.observeActive().first())
+    }
+
+    @Test
+    fun unarchivingMissingOrActiveCategoryThrowsDomainException() = runBlocking {
+        assertThrows(CategoryNotFoundException::class.java) {
+            runBlocking { repository.unarchive("missing", timestamp) }
+        }
+
+        val active = category()
+        repository.create(active)
+        assertThrows(CategoryNotArchivedException::class.java) {
+            runBlocking { repository.unarchive(active.id, timestamp.plusSeconds(1)) }
+        }
+        Unit
+    }
+
+    @Test
+    fun unarchiveBeforeCreationIsRejectedWithoutModifyingCategory() = runBlocking {
+        val original = category()
+        repository.create(original)
+        val archivedAt = timestamp.plusSeconds(10)
+        repository.archive(original.id, archivedAt)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.unarchive(original.id, timestamp.minusMillis(1)) }
+        }
+
+        val unchanged = database.categoryDao().findById(original.id)?.toDomain()
+        assertEquals(original.copy(updatedAt = archivedAt, archivedAt = archivedAt), unchanged)
     }
 
     @Test

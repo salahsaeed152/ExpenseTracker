@@ -1,10 +1,12 @@
 package com.ward.expensetracker.feature.transactions.domain.usecase
 
 import com.ward.expensetracker.domain.model.Currency
+import com.ward.expensetracker.domain.model.ExpenseTransaction
 import com.ward.expensetracker.domain.model.IncomeTransaction
 import com.ward.expensetracker.domain.model.Money
 import com.ward.expensetracker.domain.model.ReportingRateSnapshot
 import com.ward.expensetracker.domain.model.Transaction
+import com.ward.expensetracker.domain.model.TransferTransaction
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionRepository
 import java.math.BigDecimal
 import java.time.Instant
@@ -78,6 +80,67 @@ class TransactionUseCasesTest {
     }
 
     @Test
+    fun createTransferWithFeeForwardsTransferAndOptionalFee() = runBlocking {
+        val fake = FakeTransactionRepository()
+        val transfer = TransferTransaction(
+            id = "transfer-1",
+            occurredAt = timestamp,
+            createdAt = timestamp,
+            sourceAccountId = "cash",
+            destinationAccountId = "bank",
+            sentAmount = Money(1_000, Currency.EGP),
+            receivedAmount = Money(1_000, Currency.EGP)
+        )
+        val fee = ExpenseTransaction(
+            id = "fee-1",
+            occurredAt = timestamp,
+            createdAt = timestamp,
+            sourceAccountId = "cash",
+            categoryId = "seed-expense-fees",
+            amount = Money(25, Currency.EGP),
+            reportingRate = ReportingRateSnapshot(
+                currency = Currency.EGP,
+                egpPerUnit = BigDecimal.ONE,
+                recordedAt = timestamp
+            ),
+            transferFeeForId = "transfer-1"
+        )
+
+        CreateTransferWithFeeUseCase(fake)(transfer, fee)
+
+        assertEquals(1, fake.createTransferWithFeeCalls)
+        assertEquals(transfer, fake.createdTransfer)
+        assertEquals(fee, fake.createdFee)
+
+        CreateTransferWithFeeUseCase(fake)(transfer, null)
+
+        assertEquals(2, fake.createTransferWithFeeCalls)
+        assertEquals(transfer, fake.createdTransfer)
+        assertNull(fake.createdFee)
+    }
+
+    @Test
+    fun createTransferWithFeePropagatesExceptionsUnchanged() {
+        val failure = IllegalStateException("transfer fee failure")
+        val fake = FakeTransactionRepository().apply {
+            createTransferWithFeeFailure = failure
+        }
+        val transfer = TransferTransaction(
+            id = "transfer-1",
+            occurredAt = timestamp,
+            createdAt = timestamp,
+            sourceAccountId = "cash",
+            destinationAccountId = "bank",
+            sentAmount = Money(1_000, Currency.EGP),
+            receivedAmount = Money(1_000, Currency.EGP)
+        )
+
+        assertSame(failure, assertThrows(IllegalStateException::class.java) {
+            runBlocking { CreateTransferWithFeeUseCase(fake)(transfer, null) }
+        })
+    }
+
+    @Test
     fun voidTransactionForwardsIdAndTimestamp() = runBlocking {
         val fake = FakeTransactionRepository()
         val voidedAt = timestamp.plusSeconds(10)
@@ -146,16 +209,20 @@ class TransactionUseCasesTest {
         var observeAllCalls = 0
         var observeForAccountCalls = 0
         var createCalls = 0
+        var createTransferWithFeeCalls = 0
         var voidCalls = 0
 
         var observedAccountId: String? = null
         var lookedUpId: String? = null
         var createdTransaction: Transaction? = null
+        var createdTransfer: TransferTransaction? = null
+        var createdFee: ExpenseTransaction? = null
         var voidedId: String? = null
         var voidedAt: Instant? = null
 
         var lookupFailure: RuntimeException? = null
         var createFailure: RuntimeException? = null
+        var createTransferWithFeeFailure: RuntimeException? = null
         var voidFailure: RuntimeException? = null
 
         override fun observeAll(): Flow<List<Transaction>> {
@@ -179,6 +246,16 @@ class TransactionUseCasesTest {
             createCalls++
             createFailure?.let { throw it }
             createdTransaction = transaction
+        }
+
+        override suspend fun createTransferWithFee(
+            transfer: TransferTransaction,
+            fee: ExpenseTransaction?
+        ) {
+            createTransferWithFeeCalls++
+            createTransferWithFeeFailure?.let { throw it }
+            createdTransfer = transfer
+            createdFee = fee
         }
 
         override suspend fun void(id: String, voidedAt: Instant) {

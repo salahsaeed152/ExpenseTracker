@@ -1103,6 +1103,7 @@ class TransactionsViewModelTest {
 
         override suspend fun getById(id: String): Transaction? = null
         override suspend fun create(transaction: Transaction) = Unit
+        override suspend fun createTransferWithFee(transfer: TransferTransaction, fee: ExpenseTransaction?) = Unit
         override suspend fun void(id: String, voidedAt: Instant) {
             voidCalls++
             voidFailure?.let { throw it }
@@ -1128,6 +1129,7 @@ class TransactionsViewModelTest {
         override suspend fun create(account: Account) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private class FakeCategoryRepository : CategoryRepository {
@@ -1146,6 +1148,7 @@ class TransactionsViewModelTest {
         override suspend fun create(category: Category) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private companion object {

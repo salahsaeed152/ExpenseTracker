@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
@@ -93,6 +94,20 @@ class AccountDaoTest {
         assertNotNull(dao.findById("account-1")?.archivedAtUtc)
         assertEquals(0, dao.observeActive().first().size)
         assertEquals(1, dao.observeAll().first().size)
+    }
+
+    @Test
+    fun unarchiveRequiresExistingArchivedAccountAndRepeatedUnarchiveReturnsZero() = runBlocking {
+        dao.insert(account().toEntity())
+        dao.archive("account-1", timestamp.plusMillis(1).toEpochMilli())
+
+        val unarchivedAt = timestamp.plusMillis(2)
+        assertEquals(0, dao.unarchive("missing", unarchivedAt.toEpochMilli()))
+        assertEquals(1, dao.unarchive("account-1", unarchivedAt.toEpochMilli()))
+        assertEquals(0, dao.unarchive("account-1", unarchivedAt.plusMillis(1).toEpochMilli()))
+        assertNull(dao.findById("account-1")?.archivedAtUtc)
+        assertEquals(unarchivedAt.toEpochMilli(), dao.findById("account-1")?.updatedAtUtc)
+        assertEquals(1, dao.observeActive().first().size)
     }
 
     @Test

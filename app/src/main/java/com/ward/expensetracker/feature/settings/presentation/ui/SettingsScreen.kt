@@ -24,6 +24,7 @@ import com.ward.expensetracker.feature.settings.presentation.viewmodel.SettingsV
 fun SettingsScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onManageCategoriesClick: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupRestoreViewModel = hiltViewModel()
 ) {
@@ -53,6 +54,7 @@ fun SettingsScreen(
         onRetryObservation = viewModel::retryObservation,
         onDismissSaveError = viewModel::clearSaveError,
         isExternalOperationActive = backupUiState.isOperationRunning,
+        onManageCategoriesClick = onManageCategoriesClick,
         backupSection = { controlsEnabled ->
             SettingsBackupSection(
                 uiState = backupUiState,

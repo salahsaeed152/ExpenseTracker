@@ -99,6 +99,18 @@ class AccountUseCasesTest {
     }
 
     @Test
+    fun unarchiveAccountForwardsArguments() = runBlocking {
+        val fake = FakeAccountRepository()
+        val unarchivedAt = timestamp.plusSeconds(15)
+
+        UnarchiveAccountUseCase(fake)("account-1", unarchivedAt)
+
+        assertEquals("account-1", fake.unarchivedAccountId)
+        assertEquals(unarchivedAt, fake.accountUnarchivedAt)
+        assertEquals(1, fake.unarchiveCalls)
+    }
+
+    @Test
     fun repositoryExceptionsPropagateUnchanged() {
         val failure = IllegalStateException("repository failure")
         val fake = FakeAccountRepository().apply {
@@ -106,6 +118,7 @@ class AccountUseCasesTest {
             createFailure = failure
             updateNameFailure = failure
             archiveFailure = failure
+            unarchiveFailure = failure
             allAccountsFlow = flow { throw failure }
             activeAccountsFlow = flow { throw failure }
         }
@@ -121,6 +134,9 @@ class AccountUseCasesTest {
         })
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
             runBlocking { ArchiveAccountUseCase(fake)("account-1", timestamp) }
+        })
+        assertSame(failure, assertThrows(IllegalStateException::class.java) {
+            runBlocking { UnarchiveAccountUseCase(fake)("account-1", timestamp) }
         })
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
             runBlocking { ObserveAllAccountsUseCase(fake)().toList() }
@@ -152,6 +168,7 @@ class AccountUseCasesTest {
         var createCalls = 0
         var updateNameCalls = 0
         var archiveCalls = 0
+        var unarchiveCalls = 0
 
         var lastLookedUpId: String? = null
         var createdAccount: Account? = null
@@ -160,11 +177,14 @@ class AccountUseCasesTest {
         var nameUpdatedAt: Instant? = null
         var archivedAccountId: String? = null
         var accountArchivedAt: Instant? = null
+        var unarchivedAccountId: String? = null
+        var accountUnarchivedAt: Instant? = null
 
         var getFailure: RuntimeException? = null
         var createFailure: RuntimeException? = null
         var updateNameFailure: RuntimeException? = null
         var archiveFailure: RuntimeException? = null
+        var unarchiveFailure: RuntimeException? = null
 
         override fun observeAll(): Flow<List<Account>> {
             observeAllCalls++
@@ -201,6 +221,13 @@ class AccountUseCasesTest {
             archiveFailure?.let { throw it }
             archivedAccountId = id
             accountArchivedAt = archivedAt
+        }
+
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) {
+            unarchiveCalls++
+            unarchiveFailure?.let { throw it }
+            unarchivedAccountId = id
+            accountUnarchivedAt = unarchivedAt
         }
     }
 

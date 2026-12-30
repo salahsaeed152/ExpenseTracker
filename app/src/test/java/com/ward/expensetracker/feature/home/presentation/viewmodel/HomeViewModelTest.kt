@@ -20,7 +20,7 @@ import com.ward.expensetracker.feature.accounts.domain.repository.OpeningBalance
 import com.ward.expensetracker.feature.accounts.domain.usecase.ObserveAllAccountsUseCase
 import com.ward.expensetracker.feature.accounts.presentation.model.AccountUiModel
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
-import com.ward.expensetracker.feature.categories.domain.usecase.ObserveActiveCategoriesUseCase
+import com.ward.expensetracker.feature.categories.domain.usecase.ObserveAllCategoriesUseCase
 import com.ward.expensetracker.feature.transactions.domain.repository.TransactionRepository
 import com.ward.expensetracker.feature.transactions.domain.usecase.ObserveAllTransactionsUseCase
 import com.ward.expensetracker.feature.transactions.presentation.model.MoneyUiModel
@@ -589,7 +589,7 @@ class HomeViewModelTest {
             // Retry must NOT restart healthy Home accounts/transactions/categories collectors.
             val accountCallsBeforeRetry = accountRepository.observeAllCalls
             val transactionCallsBeforeRetry = transactionRepository.observeAllCalls
-            val categoryCallsBeforeRetry = categoryRepository.observeActiveCalls
+            val categoryCallsBeforeRetry = categoryRepository.observeAllCalls
             val openingCallsBeforeRetry = openingBalanceRepository.observeAllCalls
 
             openingBalanceRepository.allFlowFactory = null
@@ -600,7 +600,7 @@ class HomeViewModelTest {
             // while HomeViewModel's own healthy accounts/transactions/categories collectors stay untouched.
             assertEquals(accountCallsBeforeRetry + 1, accountRepository.observeAllCalls)
             assertEquals(transactionCallsBeforeRetry + 1, transactionRepository.observeAllCalls)
-            assertEquals(categoryCallsBeforeRetry, categoryRepository.observeActiveCalls)
+            assertEquals(categoryCallsBeforeRetry, categoryRepository.observeAllCalls)
             assertEquals(openingCallsBeforeRetry + 1, openingBalanceRepository.observeAllCalls)
 
             accountRepository.allAccounts.emit(listOf(cash))
@@ -672,7 +672,7 @@ class HomeViewModelTest {
             val overflowVm = HomeViewModel(
                 observeAllAccountsUseCase = ObserveAllAccountsUseCase(overflowAccountRepo),
                 observeAllTransactionsUseCase = ObserveAllTransactionsUseCase(overflowTxRepo),
-                observeActiveCategoriesUseCase = ObserveActiveCategoriesUseCase(overflowCatRepo),
+                observeAllCategoriesUseCase = ObserveAllCategoriesUseCase(overflowCatRepo),
                 observeAccountBalancesUseCase = ObserveAccountBalancesUseCase(
                     accountRepository = overflowAccountRepo,
                     transactionRepository = overflowTxRepo,
@@ -717,12 +717,73 @@ class HomeViewModelTest {
         assertNull(item.primaryMoney)
         assertEquals("", item.primaryPrefix)
         assertNull(item.secondaryMoney)
+        assertFalse(item.isCategoryArchived)
+    }
+
+    @Test
+    fun resolvesActiveAndArchivedCategoryNamesAndMarksArchivedFlag() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        runCurrent()
+
+        val cash = account(id = "cash", name = "Cash")
+        val archivedAt = Instant.parse("2026-01-20T12:00:00Z")
+        val activeFood = category(id = "food", name = "Food", type = CategoryType.EXPENSE)
+        val archivedTravel = category(
+            id = "travel",
+            name = "Legacy Travel",
+            type = CategoryType.EXPENSE,
+            archivedAt = archivedAt
+        )
+        val archivedBonus = category(
+            id = "bonus",
+            name = "Old Bonus",
+            type = CategoryType.INCOME,
+            archivedAt = archivedAt
+        )
+        val activeTx = expense(
+            id = "exp-active",
+            sourceAccountId = "cash",
+            categoryId = "food",
+            minorUnits = 500,
+            occurredAt = BASE_TIME.plusSeconds(30)
+        )
+        val archivedExpenseTx = expense(
+            id = "exp-archived",
+            sourceAccountId = "cash",
+            categoryId = "travel",
+            minorUnits = 1_500,
+            occurredAt = BASE_TIME.plusSeconds(20)
+        )
+        val archivedIncomeTx = income(
+            id = "inc-archived",
+            destinationAccountId = "cash",
+            categoryId = "bonus",
+            minorUnits = 3_000,
+            occurredAt = BASE_TIME.plusSeconds(10)
+        )
+
+        accountRepository.allAccounts.emit(listOf(cash))
+        categoryRepository.activeCategories.emit(listOf(activeFood, archivedTravel, archivedBonus))
+        transactionRepository.allTransactions.emit(listOf(activeTx, archivedExpenseTx, archivedIncomeTx))
+        runCurrent()
+
+        val recent = viewModel.uiState.value.recentTransactions
+        assertEquals(3, recent.size)
+
+        assertEquals(HomeTransactionTitle.Resolved("Food"), recent[0].title)
+        assertFalse(recent[0].isCategoryArchived)
+
+        assertEquals(HomeTransactionTitle.Resolved("Legacy Travel"), recent[1].title)
+        assertTrue(recent[1].isCategoryArchived)
+
+        assertEquals(HomeTransactionTitle.Resolved("Old Bonus"), recent[2].title)
+        assertTrue(recent[2].isCategoryArchived)
     }
 
     private fun createViewModel(): HomeViewModel = HomeViewModel(
         observeAllAccountsUseCase = ObserveAllAccountsUseCase(accountRepository),
         observeAllTransactionsUseCase = ObserveAllTransactionsUseCase(transactionRepository),
-        observeActiveCategoriesUseCase = ObserveActiveCategoriesUseCase(categoryRepository),
+        observeAllCategoriesUseCase = ObserveAllCategoriesUseCase(categoryRepository),
         observeAccountBalancesUseCase = ObserveAccountBalancesUseCase(
             accountRepository = accountRepository,
             transactionRepository = transactionRepository,
@@ -759,12 +820,18 @@ class HomeViewModelTest {
         createdAt = BASE_TIME
     )
 
-    private fun category(id: String, name: String, type: CategoryType) = Category(
+    private fun category(
+        id: String,
+        name: String,
+        type: CategoryType,
+        archivedAt: Instant? = null
+    ) = Category(
         id = id,
         name = name,
         type = type,
         createdAt = BASE_TIME,
-        updatedAt = BASE_TIME
+        updatedAt = BASE_TIME,
+        archivedAt = archivedAt
     )
 
     private fun income(
@@ -772,10 +839,11 @@ class HomeViewModelTest {
         destinationAccountId: String,
         minorUnits: Long,
         currency: Currency = Currency.EGP,
-        categoryId: String? = null
+        categoryId: String? = null,
+        occurredAt: Instant = BASE_TIME
     ) = IncomeTransaction(
         id = id,
-        occurredAt = BASE_TIME,
+        occurredAt = occurredAt,
         createdAt = BASE_TIME,
         destinationAccountId = destinationAccountId,
         amount = Money(minorUnits, currency),
@@ -795,10 +863,11 @@ class HomeViewModelTest {
         currency: Currency = Currency.EGP,
         note: String? = null,
         voidedAt: Instant? = null,
-        transferFeeForId: String? = null
+        transferFeeForId: String? = null,
+        occurredAt: Instant = BASE_TIME
     ) = ExpenseTransaction(
         id = id,
-        occurredAt = BASE_TIME,
+        occurredAt = occurredAt,
         createdAt = BASE_TIME,
         note = note,
         voidedAt = voidedAt,
@@ -858,6 +927,7 @@ class HomeViewModelTest {
         override suspend fun create(account: Account) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private class FakeTransactionRepository : TransactionRepository {
@@ -873,24 +943,26 @@ class HomeViewModelTest {
         override fun observeForAccount(accountId: String): Flow<List<Transaction>> = emptyFlow()
         override suspend fun getById(id: String): Transaction? = null
         override suspend fun create(transaction: Transaction) = Unit
+        override suspend fun createTransferWithFee(transfer: TransferTransaction, fee: ExpenseTransaction?) = Unit
         override suspend fun void(id: String, voidedAt: Instant) = Unit
     }
 
     private class FakeCategoryRepository : CategoryRepository {
         val activeCategories = MutableSharedFlow<List<Category>>(extraBufferCapacity = 4)
         var shouldFailNext = false
-        var observeActiveCalls = 0
+        var observeAllCalls = 0
 
-        override fun observeAll(): Flow<List<Category>> = emptyFlow()
-
-        override fun observeActive(): Flow<List<Category>> {
-            observeActiveCalls++
+        override fun observeAll(): Flow<List<Category>> {
+            observeAllCalls++
             return if (shouldFailNext) flow { throw IllegalStateException("categories failure") } else activeCategories
         }
+
+        override fun observeActive(): Flow<List<Category>> = emptyFlow()
 
         override suspend fun create(category: Category) = Unit
         override suspend fun updateName(id: String, name: String, updatedAt: Instant) = Unit
         override suspend fun archive(id: String, archivedAt: Instant) = Unit
+        override suspend fun unarchive(id: String, unarchivedAt: Instant) = Unit
     }
 
     private class FakeOpeningBalanceRepository : OpeningBalanceRepository {

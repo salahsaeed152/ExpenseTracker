@@ -8,6 +8,7 @@ import com.ward.expensetracker.feature.categories.data.local.toDomain
 import com.ward.expensetracker.feature.categories.data.local.toEntity
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryAlreadyArchivedException
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryAlreadyExistsException
+import com.ward.expensetracker.feature.categories.domain.repository.CategoryNotArchivedException
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryNotFoundException
 import com.ward.expensetracker.feature.categories.domain.repository.CategoryRepository
 import java.time.Instant
@@ -66,6 +67,23 @@ class RoomCategoryRepository @Inject constructor(
             category.copy(updatedAt = archivedAt, archivedAt = archivedAt)
             val rowsChanged = categoryDao.archive(id, archivedAt.toEpochMilli())
             ensureUpdatedOneActiveCategory(id, rowsChanged)
+        }
+    }
+
+    override suspend fun unarchive(id: String, unarchivedAt: Instant) {
+        database.withWriteTransaction {
+            val entity = categoryDao.findById(id) ?: throw CategoryNotFoundException(id)
+            val category = entity.toDomain()
+            if (category.archivedAt == null) throw CategoryNotArchivedException(id)
+
+            // Reuse Domain validation so unarchive/update time cannot precede category creation.
+            val updatedCategory = category.copy(updatedAt = unarchivedAt, archivedAt = null)
+            val rowsChanged = categoryDao.unarchive(id, updatedCategory.updatedAt.toEpochMilli())
+            if (rowsChanged != 1) {
+                val latest = categoryDao.findById(id) ?: throw CategoryNotFoundException(id)
+                if (latest.archivedAtUtc == null) throw CategoryNotArchivedException(id)
+                error("Category unarchive affected $rowsChanged rows for ID '$id'")
+            }
         }
     }
 

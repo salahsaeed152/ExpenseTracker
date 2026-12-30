@@ -678,8 +678,14 @@ private fun RecentTransactionRow(
     }
 
     val titleText = when (val title = transaction.title) {
-        is HomeTransactionTitle.Resolved ->
-            resolveCategoryName(transaction.categoryId, title.text)
+        is HomeTransactionTitle.Resolved -> {
+            val localizedName = resolveCategoryName(transaction.categoryId, title.text)
+            if (transaction.isCategoryArchived) {
+                stringResource(R.string.transactions_category_archived_suffix, localizedName)
+            } else {
+                localizedName
+            }
+        }
         HomeTransactionTitle.IncomeDefault -> stringResource(R.string.home_transaction_type_income)
         HomeTransactionTitle.ExpenseDefault -> stringResource(R.string.home_transaction_type_expense)
         HomeTransactionTitle.TransferDefault -> stringResource(R.string.home_transaction_type_transfer)

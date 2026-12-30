@@ -13,14 +13,16 @@ data class AccountUiModel(
     val hasOpeningBalance: Boolean = false,
     val openingBalanceDisplay: String? = null,
     val currentBalance: MoneyUiModel? = null,
-    val openingBalance: MoneyUiModel? = null
+    val openingBalance: MoneyUiModel? = null,
+    val archivedAt: java.time.Instant? = null
 )
 
 internal fun Account.toUiModel() = AccountUiModel(
     id = id,
     name = name,
     type = type,
-    currencyCode = currency.code
+    currencyCode = currency.code,
+    archivedAt = archivedAt
 )
 
 internal fun Account.toUiModel(
@@ -38,5 +40,6 @@ internal fun Account.toUiModel(
     hasOpeningBalance = hasOpeningBalance,
     openingBalanceDisplay = openingBalanceDisplay,
     currentBalance = currentBalance,
-    openingBalance = openingBalance
+    openingBalance = openingBalance,
+    archivedAt = archivedAt
 )

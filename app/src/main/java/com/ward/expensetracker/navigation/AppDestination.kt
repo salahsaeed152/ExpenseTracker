@@ -8,9 +8,11 @@ object AppRoutes {
     const val HOME = "home"
     const val TRANSACTIONS = "transactions"
     const val ACCOUNTS = "accounts"
+    const val REPORTS = "reports"
     const val ADD_TRANSACTION = "add_transaction"
     const val ACCOUNT_LEDGER = "account_ledger"
     const val SETTINGS = "settings"
+    const val CATEGORIES = "categories"
 }
 
 enum class TopLevelDestination(
@@ -36,5 +38,11 @@ enum class TopLevelDestination(
         labelRes = R.string.nav_accounts,
         iconRes = R.drawable.ic_accounts,
         testTag = "nav_accounts"
+    ),
+    REPORTS(
+        route = AppRoutes.REPORTS,
+        labelRes = R.string.nav_reports,
+        iconRes = R.drawable.ic_reports,
+        testTag = "nav_reports"
     )
 }
