@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
@@ -153,13 +152,12 @@ fun CloudAccountAuthDialog(
                 )
 
                 if (state.tab != AuthDialogTab.RESET_PASSWORD) {
-                    OutlinedTextField(
+                    PasswordOutlinedTextField(
                         value = state.password,
                         onValueChange = onPasswordChanged,
                         enabled = !isBusy,
-                        singleLine = true,
                         label = { Text(stringResource(R.string.auth_field_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
+                        toggleTestTag = "auth_password_visibility_toggle",
                         isError = state.passwordError != null,
                         supportingText = when {
                             state.passwordError != null -> {
@@ -170,14 +168,11 @@ fun CloudAccountAuthDialog(
                             }
                             else -> null
                         },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = if (state.tab == AuthDialogTab.CREATE_ACCOUNT) {
-                                ImeAction.Next
-                            } else {
-                                ImeAction.Done
-                            }
-                        ),
+                        imeAction = if (state.tab == AuthDialogTab.CREATE_ACCOUNT) {
+                            ImeAction.Next
+                        } else {
+                            ImeAction.Done
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_password_input")
@@ -185,21 +180,17 @@ fun CloudAccountAuthDialog(
                 }
 
                 if (state.tab == AuthDialogTab.CREATE_ACCOUNT) {
-                    OutlinedTextField(
+                    PasswordOutlinedTextField(
                         value = state.confirmPassword,
                         onValueChange = onConfirmPasswordChanged,
                         enabled = !isBusy,
-                        singleLine = true,
                         label = { Text(stringResource(R.string.auth_field_confirm_password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
+                        toggleTestTag = "auth_confirm_password_visibility_toggle",
                         isError = state.confirmPasswordError != null,
                         supportingText = state.confirmPasswordError?.let { error ->
                             { Text(stringResource(error.messageRes())) }
                         },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        ),
+                        imeAction = ImeAction.Done,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_confirm_password_input")
@@ -384,21 +375,17 @@ fun AccountLinkingConflictDialog(
                     )
                 }
 
-                OutlinedTextField(
+                PasswordOutlinedTextField(
                     value = state.password,
                     onValueChange = onPasswordChanged,
                     enabled = !isBusy,
-                    singleLine = true,
                     label = { Text(stringResource(R.string.auth_field_password_label)) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    toggleTestTag = "auth_link_password_visibility_toggle",
                     isError = state.passwordError != null,
                     supportingText = state.passwordError?.let { error ->
                         { Text(stringResource(error.messageRes())) }
                     },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
-                    ),
+                    imeAction = ImeAction.Done,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("auth_link_password_input")

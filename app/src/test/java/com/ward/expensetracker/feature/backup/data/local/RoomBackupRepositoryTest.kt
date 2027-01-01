@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.feature.accounts.data.local.AccountEntity
 import com.ward.expensetracker.feature.accounts.data.local.OpeningBalanceEntity
 import com.ward.expensetracker.feature.backup.domain.model.BackupFormatConstants
@@ -35,7 +36,7 @@ class RoomBackupRepositoryTest {
         )
             .setDriver(AndroidSQLiteDriver())
             .build()
-        repository = RoomBackupRepository(database)
+        repository = RoomBackupRepository(TestDataSpaceFactory.forDatabase(database))
     }
 
     @After

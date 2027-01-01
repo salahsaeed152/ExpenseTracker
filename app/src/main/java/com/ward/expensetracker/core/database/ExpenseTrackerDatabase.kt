@@ -33,16 +33,25 @@ abstract class ExpenseTrackerDatabase : RoomDatabase() {
     abstract fun openingBalanceDao(): OpeningBalanceDao
 
     companion object {
-        private const val DATABASE_NAME = "expense_tracker.db"
+        const val LEGACY_DATABASE_NAME = "expense_tracker.db"
+        private const val DATABASE_NAME = LEGACY_DATABASE_NAME
 
         fun create(context: Context): ExpenseTrackerDatabase =
-            Room.databaseBuilder<ExpenseTrackerDatabase>(
+            create(context = context, databaseName = DATABASE_NAME)
+
+        fun create(
+            context: Context,
+            databaseName: String
+        ): ExpenseTrackerDatabase {
+            require(databaseName.isNotBlank()) { "Database name must not be blank" }
+            return Room.databaseBuilder<ExpenseTrackerDatabase>(
                 context.applicationContext,
-                DATABASE_NAME
+                databaseName
             )
                 .setDriver(AndroidSQLiteDriver())
                 .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
                 .addCallback(StarterCategoryDatabaseCallback())
                 .build()
+        }
     }
 }

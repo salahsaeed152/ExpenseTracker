@@ -3,8 +3,9 @@ package com.ward.expensetracker.feature.backup.data.local
 import android.database.SQLException
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room3.withWriteTransaction
-import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
 import com.ward.expensetracker.core.database.InitializationMarkerEntity
+import com.ward.expensetracker.core.dataspace.LocalDataSpaceManager
+import com.ward.expensetracker.core.session.ExclusiveRestoreResult
 import com.ward.expensetracker.feature.accounts.data.local.AccountEntity
 import com.ward.expensetracker.feature.accounts.data.local.OpeningBalanceEntity
 import com.ward.expensetracker.feature.backup.domain.model.AccountBackupRecord
@@ -24,22 +25,22 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 
 /**
- * Atomically replaces all five persisted Room tables inside a single `withWriteTransaction`.
- *
- * Preserves all identifiers, timestamps, minor units, currency codes, exchange-rate decimal
- * strings, voided states, archived states, transfer fee links, and initialization markers verbatim.
- * Foreign key enforcement remains enabled at all times, and no raw database exception messages or
- * backup payload contents are logged or exposed.
+ * Atomically replaces all five persisted Room tables inside a single exclusive,
+ * generation-checked `withWriteTransaction` serialized against data-space switches and auth
+ * transitions via [LocalDataSpaceManager.runExclusiveRestore].
  */
 @Singleton
 class RoomBackupRestoreRepository @Inject constructor(
-    private val database: ExpenseTrackerDatabase
+    private val dataSpaceManager: LocalDataSpaceManager
 ) : BackupRestoreRepository {
 
     override suspend fun restore(preview: BackupImportPreview): BackupRestoreResult {
         if (!hasConsistentPreviewMetadata(preview)) {
             return BackupRestoreResult.Failure(BackupRestoreError.InvalidRestoreInput)
         }
+
+        val targetSpace = dataSpaceManager.currentSpaceOrNull()
+            ?: return BackupRestoreResult.Failure(BackupRestoreError.Unexpected)
 
         val snapshot = preview.envelope.data
         val expectedCounts = snapshot.recordCounts()
@@ -54,56 +55,67 @@ class RoomBackupRestoreRepository @Inject constructor(
         val markerEntities = snapshot.initializationMarkers.map(InitializationMarkerBackupRecord::toEntity)
 
         return try {
-            database.withWriteTransaction {
-                val transactionDao = database.transactionDao()
-                val openingBalanceDao = database.openingBalanceDao()
-                val accountDao = database.accountDao()
-                val categoryDao = database.categoryDao()
-                val markerDao = database.initializationMarkerDao()
+            val outcome = dataSpaceManager.runExclusiveRestore(
+                expectedId = targetSpace.id,
+                expectedGeneration = targetSpace.generation,
+                restoreBlock = { database ->
+                    database.withWriteTransaction {
+                        val transactionDao = database.transactionDao()
+                        val openingBalanceDao = database.openingBalanceDao()
+                        val accountDao = database.accountDao()
+                        val categoryDao = database.categoryDao()
+                        val markerDao = database.initializationMarkerDao()
 
-                // Deletion order: children before parents (self-referencing fee rows before parents).
-                transactionDao.deleteTransferFeeTransactions()
-                transactionDao.deleteNonFeeTransactions()
-                openingBalanceDao.deleteAll()
-                accountDao.deleteAll()
-                categoryDao.deleteAll()
-                markerDao.deleteAll()
+                        // Deletion order: children before parents (self-referencing fee rows before parents).
+                        transactionDao.deleteTransferFeeTransactions()
+                        transactionDao.deleteNonFeeTransactions()
+                        openingBalanceDao.deleteAll()
+                        accountDao.deleteAll()
+                        categoryDao.deleteAll()
+                        markerDao.deleteAll()
 
-                // Insertion order: parents before children (non-fee rows before fee rows).
-                accountDao.insertAll(accountEntities)
-                categoryDao.insertAll(categoryEntities)
-                openingBalanceDao.insertAll(openingBalanceEntities)
-                transactionDao.insertAll(nonFeeTransactions)
-                transactionDao.insertAll(feeTransactions)
-                markerDao.insertAll(markerEntities)
+                        // Insertion order: parents before children (non-fee rows before fee rows).
+                        accountDao.insertAll(accountEntities)
+                        categoryDao.insertAll(categoryEntities)
+                        openingBalanceDao.insertAll(openingBalanceEntities)
+                        transactionDao.insertAll(nonFeeTransactions)
+                        transactionDao.insertAll(feeTransactions)
+                        markerDao.insertAll(markerEntities)
 
-                // Verify foreign key integrity via SQLite before committing.
-                val hasForeignKeyViolation = usePrepared("PRAGMA foreign_key_check") { statement ->
-                    statement.step()
+                        // Verify foreign key integrity via SQLite before committing.
+                        val hasForeignKeyViolation = usePrepared("PRAGMA foreign_key_check") { statement ->
+                            statement.step()
+                        }
+                        if (hasForeignKeyViolation) {
+                            throw RestoreIntegrityException()
+                        }
+
+                        // Read back all five tables inside the same write transaction and verify exact state.
+                        verifyRestoredState(
+                            expectedAccounts = accountEntities,
+                            actualAccounts = accountDao.getAll(),
+                            expectedCategories = categoryEntities,
+                            actualCategories = categoryDao.getAll(),
+                            expectedOpeningBalances = openingBalanceEntities,
+                            actualOpeningBalances = openingBalanceDao.getAll(),
+                            expectedTransactions = transactionEntities,
+                            actualTransactions = transactionDao.getAll(),
+                            expectedMarkers = markerEntities,
+                            actualMarkers = markerDao.getAll()
+                        )
+                    }
                 }
-                if (hasForeignKeyViolation) {
-                    throw RestoreIntegrityException()
-                }
-
-                // Read back all five tables inside the same write transaction and verify exact state.
-                verifyRestoredState(
-                    expectedAccounts = accountEntities,
-                    actualAccounts = accountDao.getAll(),
-                    expectedCategories = categoryEntities,
-                    actualCategories = categoryDao.getAll(),
-                    expectedOpeningBalances = openingBalanceEntities,
-                    actualOpeningBalances = openingBalanceDao.getAll(),
-                    expectedTransactions = transactionEntities,
-                    actualTransactions = transactionDao.getAll(),
-                    expectedMarkers = markerEntities,
-                    actualMarkers = markerDao.getAll()
-                )
-            }
-
-            BackupRestoreResult.Success(
-                recordCounts = expectedCounts,
-                createdAtUtc = preview.createdAtUtc
             )
+
+            when (outcome) {
+                ExclusiveRestoreResult.SessionChanged ->
+                    BackupRestoreResult.Failure(BackupRestoreError.Unexpected)
+                is ExclusiveRestoreResult.Executed ->
+                    BackupRestoreResult.Success(
+                        recordCounts = expectedCounts,
+                        createdAtUtc = preview.createdAtUtc
+                    )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: RestoreIntegrityException) {

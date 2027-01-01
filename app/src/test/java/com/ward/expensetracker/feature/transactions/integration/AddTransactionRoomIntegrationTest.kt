@@ -16,6 +16,7 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Category
@@ -86,10 +87,11 @@ class AddTransactionRoomIntegrationTest {
         database = Room.inMemoryDatabaseBuilder<ExpenseTrackerDatabase>(
             RuntimeEnvironment.getApplication()
         ).setDriver(AndroidSQLiteDriver()).build()
-        accountRepository = RoomAccountRepository(database)
-        openingBalanceRepository = RoomOpeningBalanceRepository(database)
-        categoryRepository = RoomCategoryRepository(database)
-        transactionRepository = RoomTransactionRepository(database)
+        val dataSpaceManager = TestDataSpaceFactory.forDatabase(database)
+        accountRepository = RoomAccountRepository(dataSpaceManager)
+        openingBalanceRepository = RoomOpeningBalanceRepository(dataSpaceManager)
+        categoryRepository = RoomCategoryRepository(dataSpaceManager)
+        transactionRepository = RoomTransactionRepository(dataSpaceManager)
 
         val seedTime = Instant.parse("2026-12-01T00:00:00Z")
         runBlocking {
@@ -424,9 +426,10 @@ class AddTransactionRoomIntegrationTest {
         ).build()
 
         try {
-            val accRepo = RoomAccountRepository(interceptingDb)
-            val catRepo = RoomCategoryRepository(interceptingDb)
-            val txRepo = RoomTransactionRepository(interceptingDb)
+            val interceptingSpace = TestDataSpaceFactory.forDatabase(interceptingDb)
+            val accRepo = RoomAccountRepository(interceptingSpace)
+            val catRepo = RoomCategoryRepository(interceptingSpace)
+            val txRepo = RoomTransactionRepository(interceptingSpace)
             val seedTime = Instant.parse("2026-12-01T00:00:00Z")
             runBlocking {
                 accRepo.create(account("acc-egp", "Cash EGP", AccountType.CASH, Currency.EGP, seedTime))

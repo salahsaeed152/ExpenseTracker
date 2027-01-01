@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Category
 import com.ward.expensetracker.domain.model.CategoryType
 import com.ward.expensetracker.feature.categories.data.local.toDomain
@@ -36,7 +37,7 @@ class RoomCategoryRepositoryTest {
         database = Room.inMemoryDatabaseBuilder<ExpenseTrackerDatabase>(
             RuntimeEnvironment.getApplication()
         ).setDriver(AndroidSQLiteDriver()).build()
-        repository = RoomCategoryRepository(database)
+        repository = RoomCategoryRepository(TestDataSpaceFactory.forDatabase(database))
     }
 
     @After

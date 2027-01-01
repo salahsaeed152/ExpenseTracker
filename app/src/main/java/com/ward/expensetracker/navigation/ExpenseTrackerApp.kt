@@ -40,8 +40,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ward.expensetracker.R
+import com.ward.expensetracker.core.session.GuestAccountNotice
 import com.ward.expensetracker.feature.accounts.presentation.ui.AccountsScreen
 import com.ward.expensetracker.feature.accounts.presentation.viewmodel.AccountsViewModel
+import com.ward.expensetracker.feature.auth.presentation.ui.GuestAccountNoticeDialog
+import com.ward.expensetracker.feature.auth.presentation.viewmodel.CloudAccountViewModel
 import com.ward.expensetracker.feature.home.presentation.ui.HomeScreen
 import com.ward.expensetracker.feature.home.presentation.viewmodel.HomeViewModel
 import com.ward.expensetracker.feature.reports.presentation.ui.ReportsScreen
@@ -71,7 +74,10 @@ fun ExpenseTrackerApp(
     onLanguageSelected: (AppLanguage) -> Unit = {},
     onLanguageOverlayEntered: (Long) -> Unit = {},
     onTargetLocaleDrawn: (Long, AppLanguage, LayoutDirection) -> Unit = { _, _, _ -> },
-    onDismissLanguageSwitchError: () -> Unit = {}
+    onDismissLanguageSwitchError: () -> Unit = {},
+    cloudAccountViewModel: CloudAccountViewModel? = null,
+    guestAccountNotice: GuestAccountNotice? = null,
+    onDismissGuestAccountNotice: () -> Unit = {}
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -271,6 +277,7 @@ fun ExpenseTrackerApp(
                         languageSwitchState = languageSwitchState,
                         onLanguageSelected = onLanguageSelected,
                         onDismissLanguageSwitchError = onDismissLanguageSwitchError,
+                        cloudAccountViewModel = cloudAccountViewModel ?: hiltViewModel(),
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -284,6 +291,13 @@ fun ExpenseTrackerApp(
                     )
                 }
             }
+        }
+
+        if (guestAccountNotice != null) {
+            GuestAccountNoticeDialog(
+                notice = guestAccountNotice,
+                onDismiss = onDismissGuestAccountNotice
+            )
         }
     }
 }

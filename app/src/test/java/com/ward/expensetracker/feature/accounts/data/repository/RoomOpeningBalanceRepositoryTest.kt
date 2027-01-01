@@ -3,6 +3,7 @@ package com.ward.expensetracker.feature.accounts.data.repository
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.core.database.Migration1To2
 import com.ward.expensetracker.core.database.Migration2To3
 import com.ward.expensetracker.core.database.Migration3To4
@@ -45,8 +46,9 @@ class RoomOpeningBalanceRepositoryTest {
         )
             .setDriver(AndroidSQLiteDriver())
             .build()
-        accountRepository = RoomAccountRepository(database)
-        repository = RoomOpeningBalanceRepository(database)
+        val dataSpaceManager = TestDataSpaceFactory.forDatabase(database)
+        accountRepository = RoomAccountRepository(dataSpaceManager)
+        repository = RoomOpeningBalanceRepository(dataSpaceManager)
     }
 
     @After
@@ -174,12 +176,13 @@ class RoomOpeningBalanceRepositoryTest {
         val expected = openingBalance(id = "ob-file", accountId = "acc-file", minorUnits = -999L, currency = Currency.USD)
         var reopened = openFileDatabase(databaseName)
         try {
-            RoomAccountRepository(reopened).create(account(id = "acc-file", currency = Currency.USD))
-            RoomOpeningBalanceRepository(reopened).create(expected)
+            val firstSpace = TestDataSpaceFactory.forDatabase(reopened)
+            RoomAccountRepository(firstSpace).create(account(id = "acc-file", currency = Currency.USD))
+            RoomOpeningBalanceRepository(firstSpace).create(expected)
             reopened.close()
 
             reopened = openFileDatabase(databaseName)
-            val reopenedRepository = RoomOpeningBalanceRepository(reopened)
+            val reopenedRepository = RoomOpeningBalanceRepository(TestDataSpaceFactory.forDatabase(reopened))
             assertEquals(expected, reopenedRepository.getById("ob-file"))
             assertEquals(expected, reopenedRepository.getByAccountId("acc-file"))
             assertEquals(listOf(expected), reopenedRepository.observeAll().first())

@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.usecase.CalculateAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.data.local.AccountEntity
 import com.ward.expensetracker.feature.backup.data.local.RoomBackupRepository
@@ -51,7 +52,7 @@ class SafBackupImporterTest {
         )
             .setDriver(AndroidSQLiteDriver())
             .build()
-        backupRepository = RoomBackupRepository(database)
+        backupRepository = RoomBackupRepository(TestDataSpaceFactory.forDatabase(database))
     }
 
     @After

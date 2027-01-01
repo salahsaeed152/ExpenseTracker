@@ -3,6 +3,7 @@ package com.ward.expensetracker.feature.reports.data.repository
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Currency
 import com.ward.expensetracker.domain.usecase.CalculateAccountBalancesUseCase
 import com.ward.expensetracker.feature.accounts.data.local.AccountEntity
@@ -67,8 +68,9 @@ class RoomReportSnapshotRepositoryRestoreIntegrationTest {
         )
             .setDriver(AndroidSQLiteDriver())
             .build()
-        snapshotRepository = RoomReportSnapshotRepository(database)
-        restoreRepository = RoomBackupRestoreRepository(database)
+        val dataSpaceManager = TestDataSpaceFactory.forDatabase(database)
+        snapshotRepository = RoomReportSnapshotRepository(dataSpaceManager)
+        restoreRepository = RoomBackupRestoreRepository(dataSpaceManager)
     }
 
     @After

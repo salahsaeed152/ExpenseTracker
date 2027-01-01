@@ -11,6 +11,7 @@ import com.google.firebase.FirebaseApp
 import com.ward.expensetracker.ExpenseTrackerApplication
 import com.ward.expensetracker.MainActivity
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.AccountBalancesSnapshot
 import com.ward.expensetracker.domain.model.AccountType
@@ -65,6 +66,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -120,10 +122,19 @@ class AuthLocalDataPreservationTest {
             )
         }
 
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(controller.get().window != null)
-        controller.pause().stop().destroy()
+        // L2 intentionally defers LocalDataSpaceManager.initialize(...) to L3, so HomeViewModel
+        // remains in loading state (CircularProgressIndicator / InfiniteTransition). Pause
+        // Choreographer so ShadowPausedLooper.idle() finishes without spinning forever on frames.
+        val wasChoreographerPaused = ShadowChoreographer.isPaused()
+        ShadowChoreographer.setPaused(true)
+        try {
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(controller.get().window != null)
+            controller.pause().stop().destroy()
+        } finally {
+            ShadowChoreographer.setPaused(wasChoreographerPaused)
+        }
     }
 
     @Test
@@ -184,11 +195,12 @@ class AuthLocalDataPreservationTest {
 
     @Test
     fun roomDataAndFinancialCalculationsStayByteForByteIdenticalAcrossLoginLinkAndLogout() = runBlocking {
-        val accountRepo = RoomAccountRepository(database)
-        val openingBalanceRepo = RoomOpeningBalanceRepository(database)
-        val categoryRepo = RoomCategoryRepository(database)
-        val transactionRepo = RoomTransactionRepository(database)
-        val backupRepo = RoomBackupRepository(database)
+        val dataSpaceManager = TestDataSpaceFactory.forDatabase(database)
+        val accountRepo = RoomAccountRepository(dataSpaceManager)
+        val openingBalanceRepo = RoomOpeningBalanceRepository(dataSpaceManager)
+        val categoryRepo = RoomCategoryRepository(dataSpaceManager)
+        val transactionRepo = RoomTransactionRepository(dataSpaceManager)
+        val backupRepo = RoomBackupRepository(dataSpaceManager)
 
         val t0 = Instant.parse("2026-12-01T08:00:00Z")
         val t1 = Instant.parse("2026-12-02T10:00:00Z")

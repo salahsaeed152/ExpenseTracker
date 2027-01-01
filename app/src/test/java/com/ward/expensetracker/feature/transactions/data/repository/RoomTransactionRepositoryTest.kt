@@ -3,6 +3,7 @@ package com.ward.expensetracker.feature.transactions.data.repository
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.*
 import com.ward.expensetracker.feature.accounts.data.local.toEntity as accountToEntity
 import com.ward.expensetracker.feature.categories.data.local.toEntity as categoryToEntity
@@ -35,7 +36,7 @@ class RoomTransactionRepositoryTest {
         database = Room.inMemoryDatabaseBuilder<ExpenseTrackerDatabase>(
             RuntimeEnvironment.getApplication()
         ).setDriver(AndroidSQLiteDriver()).build()
-        repository = RoomTransactionRepository(database)
+        repository = RoomTransactionRepository(TestDataSpaceFactory.forDatabase(database))
         listOf(
             account("cash", Currency.EGP),
             account("bank", Currency.EGP),

@@ -8,6 +8,7 @@ import com.ward.expensetracker.feature.auth.data.firebase.FirebaseAuthRepository
 import com.ward.expensetracker.feature.auth.data.firebase.FirebaseRuntimeAvailability
 import com.ward.expensetracker.feature.auth.data.firebase.GoogleCredentialCleaner
 import com.ward.expensetracker.feature.auth.domain.repository.AuthRepository
+import com.ward.expensetracker.feature.auth.domain.repository.AuthSessionGuard
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -40,4 +41,10 @@ abstract class AuthModule {
     abstract fun bindAuthRepository(
         repository: FirebaseAuthRepository
     ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthSessionGuard(
+        repository: FirebaseAuthRepository
+    ): AuthSessionGuard
 }

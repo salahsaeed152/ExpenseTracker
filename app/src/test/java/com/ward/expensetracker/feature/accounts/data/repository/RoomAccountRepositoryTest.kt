@@ -3,6 +3,7 @@ package com.ward.expensetracker.feature.accounts.data.repository
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Currency
@@ -37,7 +38,7 @@ class RoomAccountRepositoryTest {
         )
             .setDriver(AndroidSQLiteDriver())
             .build()
-        repository = RoomAccountRepository(database)
+        repository = RoomAccountRepository(TestDataSpaceFactory.forDatabase(database))
     }
 
     @After

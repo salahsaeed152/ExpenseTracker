@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.core.database.Migration1To2
 import com.ward.expensetracker.core.database.Migration2To3
 import com.ward.expensetracker.core.database.Migration3To4
@@ -54,7 +55,7 @@ class RoomBackupRestoreRepositoryTest {
         )
             .setDriver(AndroidSQLiteDriver())
             .build()
-        restoreRepository = RoomBackupRestoreRepository(database)
+        restoreRepository = RoomBackupRestoreRepository(TestDataSpaceFactory.forDatabase(database))
         restoreUseCase = RestoreBackupUseCase(restoreRepository)
     }
 
@@ -362,7 +363,7 @@ class RoomBackupRestoreRepositoryTest {
                 ParsedBackup(emptyEnvelope, hasUnknownKeys = false)
             ) as BackupImportResult.Ready
 
-            val result = RoomBackupRestoreRepository(fileDb).restore(ready.preview)
+            val result = RoomBackupRestoreRepository(TestDataSpaceFactory.forDatabase(fileDb)).restore(ready.preview)
             assertTrue(result is BackupRestoreResult.Success)
 
             // Current open database session preserves empty categories and absence of marker.

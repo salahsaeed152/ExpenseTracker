@@ -1,5 +1,6 @@
 package com.ward.expensetracker.feature.backup.presentation.viewmodel
 
+import com.ward.expensetracker.core.dataspace.LocalDataSpaceId
 import com.ward.expensetracker.feature.backup.domain.model.BackupExportError
 import com.ward.expensetracker.feature.backup.domain.model.BackupImportError
 import com.ward.expensetracker.feature.backup.domain.model.BackupImportResult
@@ -29,17 +30,23 @@ sealed interface BackupRestorePhase {
 
     data class PreviewReady(
         val importResult: BackupImportResult.Ready,
-        val selectedFileName: String?
+        val selectedFileName: String?,
+        val sourceSpaceId: LocalDataSpaceId? = null,
+        val sourceGeneration: Long? = null
     ) : BackupRestorePhase
 
     data class ConfirmingRestore(
         val importResult: BackupImportResult.Ready,
-        val selectedFileName: String?
+        val selectedFileName: String?,
+        val sourceSpaceId: LocalDataSpaceId? = null,
+        val sourceGeneration: Long? = null
     ) : BackupRestorePhase
 
     data class Restoring(
         val importResult: BackupImportResult.Ready,
-        val selectedFileName: String?
+        val selectedFileName: String?,
+        val sourceSpaceId: LocalDataSpaceId? = null,
+        val sourceGeneration: Long? = null
     ) : BackupRestorePhase
 
     data class RestoreSuccess(

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,9 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.core.animation.doOnEnd
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ward.expensetracker.core.presentation.BrandSplashScreen
+import com.ward.expensetracker.core.session.AppSessionState
+import com.ward.expensetracker.core.session.AppSessionViewModel
+import com.ward.expensetracker.feature.auth.presentation.ui.DataSpaceErrorScreen
+import com.ward.expensetracker.feature.auth.presentation.ui.DataSpaceLoadingScreen
+import com.ward.expensetracker.feature.auth.presentation.ui.GuestLinkingPromptScreen
+import com.ward.expensetracker.feature.auth.presentation.viewmodel.CloudAccountViewModel
 import com.ward.expensetracker.feature.settings.domain.model.AppThemeMode
 import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
 import com.ward.expensetracker.feature.settings.presentation.viewmodel.LanguageSwitchViewModel
+import com.ward.expensetracker.navigation.DataSpaceScopeRetainerViewModel
+import com.ward.expensetracker.navigation.DataSpaceScopedHost
 import com.ward.expensetracker.navigation.ExpenseTrackerApp
 import com.ward.expensetracker.ui.theme.ExpenseTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,6 +57,9 @@ class MainActivity : AppCompatActivity() {
     lateinit var preferencesRepository: PreferencesRepository
 
     private val languageSwitchViewModel: LanguageSwitchViewModel by viewModels()
+    private val appSessionViewModel: AppSessionViewModel by viewModels()
+    private val cloudAccountViewModel: CloudAccountViewModel by viewModels()
+    private val dataSpaceScopeRetainerViewModel: DataSpaceScopeRetainerViewModel by viewModels()
 
     private var hasBrandSplashDrawnFirstFrame = false
     private var pendingSplashScreenView: SplashScreenView? = null
@@ -56,6 +68,17 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_ExpenseTracker)
         super.onCreate(savedInstanceState)
+
+        if (savedInstanceState != null) {
+            dataSpaceScopeRetainerViewModel.retainer.seedRestoredState(
+                savedStateRegistry.consumeRestoredStateForKey(KEY_DATASPACE_SCOPE)
+            )
+        }
+        savedStateRegistry.unregisterSavedStateProvider(KEY_DATASPACE_SCOPE)
+        savedStateRegistry.registerSavedStateProvider(KEY_DATASPACE_SCOPE) {
+            dataSpaceScopeRetainerViewModel.retainer.saveToBundle() ?: Bundle()
+        }
+        appSessionViewModel.ensureStarted()
 
         val isColdLaunch = savedInstanceState == null
         hasBrandSplashDrawnFirstFrame = false
@@ -76,6 +99,7 @@ class MainActivity : AppCompatActivity() {
                 initialValue = initialPreferences
             )
             val languageSwitchState by languageSwitchViewModel.uiState.collectAsStateWithLifecycle()
+            val appSessionState by appSessionViewModel.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(showSplash) {
                 if (showSplash) {
@@ -111,13 +135,54 @@ class MainActivity : AppCompatActivity() {
             ExpenseTrackerTheme(darkTheme = darkTheme) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (preferences != null) {
-                        ExpenseTrackerApp(
-                            languageSwitchState = languageSwitchState,
-                            onLanguageSelected = languageSwitchViewModel::requestLanguageSwitch,
-                            onLanguageOverlayEntered = languageSwitchViewModel::onOverlayEntered,
-                            onTargetLocaleDrawn = languageSwitchViewModel::onTargetUiDrawn,
-                            onDismissLanguageSwitchError = languageSwitchViewModel::consumeError
-                        )
+                        SideEffect {
+                            if (appSessionState !is AppSessionState.Ready &&
+                                dataSpaceScopeRetainerViewModel.retainer.currentScopeKeyOrNull() != null
+                            ) {
+                                dataSpaceScopeRetainerViewModel.retainer.clearActiveScope()
+                            }
+                        }
+
+                        when (val session = appSessionState) {
+                            AppSessionState.Loading -> {
+                                DataSpaceLoadingScreen()
+                            }
+
+                            is AppSessionState.GuestLinkingPrompt -> {
+                                GuestLinkingPromptScreen(
+                                    state = session,
+                                    onMoveGuestData = appSessionViewModel::moveGuestDataToAccount,
+                                    onStartFresh = appSessionViewModel::startFreshAccountSpace,
+                                    onSignOut = appSessionViewModel::signOutFromGate
+                                )
+                            }
+
+                            is AppSessionState.Error -> {
+                                DataSpaceErrorScreen(
+                                    state = session,
+                                    onRetry = appSessionViewModel::retryInitialization,
+                                    onSignOutToLocal = appSessionViewModel::signOutFromGate
+                                )
+                            }
+
+                            is AppSessionState.Ready -> {
+                                DataSpaceScopedHost(
+                                    space = session.space,
+                                    retainer = dataSpaceScopeRetainerViewModel.retainer
+                                ) {
+                                    ExpenseTrackerApp(
+                                        languageSwitchState = languageSwitchState,
+                                        onLanguageSelected = languageSwitchViewModel::requestLanguageSwitch,
+                                        onLanguageOverlayEntered = languageSwitchViewModel::onOverlayEntered,
+                                        onTargetLocaleDrawn = languageSwitchViewModel::onTargetUiDrawn,
+                                        onDismissLanguageSwitchError = languageSwitchViewModel::consumeError,
+                                        cloudAccountViewModel = cloudAccountViewModel,
+                                        guestAccountNotice = session.guestAccountNotice,
+                                        onDismissGuestAccountNotice = appSessionViewModel::dismissGuestDataNotice
+                                    )
+                                }
+                            }
+                        }
                     } else if (!showSplash) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
@@ -201,6 +266,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val KEY_DATASPACE_SCOPE = "com.ward.expensetracker.DATASPACE_SCOPE"
         const val BRAND_SPLASH_HOLD_MS = 650L
         const val SPLASH_EXIT_FADE_MS = 300
         const val NATIVE_SPLASH_HANDOFF_FADE_MS = 180L

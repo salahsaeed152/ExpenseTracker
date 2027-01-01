@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Category
@@ -66,7 +67,7 @@ class RoomTransactionRepositoryAtomicTransferFeeTest {
         database = Room.inMemoryDatabaseBuilder<ExpenseTrackerDatabase>(
             RuntimeEnvironment.getApplication()
         ).setDriver(AndroidSQLiteDriver()).build()
-        repository = RoomTransactionRepository(database)
+        repository = RoomTransactionRepository(TestDataSpaceFactory.forDatabase(database))
         accounts.forEach { database.accountDao().insert(it.accountToEntity()) }
         listOf(
             category("income", CategoryType.INCOME),
@@ -178,7 +179,7 @@ class RoomTransactionRepositoryAtomicTransferFeeTest {
         try {
             accounts.forEach { db.accountDao().insert(it.accountToEntity()) }
             db.categoryDao().insert(category("expense", CategoryType.EXPENSE).categoryToEntity())
-            val repo = RoomTransactionRepository(db)
+            val repo = RoomTransactionRepository(TestDataSpaceFactory.forDatabase(db))
 
             armed.set(true)
             val error = assertThrows(IllegalStateException::class.java) {
@@ -213,7 +214,7 @@ class RoomTransactionRepositoryAtomicTransferFeeTest {
         try {
             accounts.forEach { db.accountDao().insert(it.accountToEntity()) }
             db.categoryDao().insert(category("expense", CategoryType.EXPENSE).categoryToEntity())
-            val repo = RoomTransactionRepository(db)
+            val repo = RoomTransactionRepository(TestDataSpaceFactory.forDatabase(db))
 
             armed.set(true)
             var propagated = false

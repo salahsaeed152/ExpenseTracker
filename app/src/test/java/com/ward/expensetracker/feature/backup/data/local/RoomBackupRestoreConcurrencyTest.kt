@@ -8,6 +8,7 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.feature.backup.domain.model.BackupRestoreError
 import com.ward.expensetracker.feature.backup.domain.model.BackupRestoreResult
 import java.util.concurrent.atomic.AtomicBoolean
@@ -72,7 +73,7 @@ class RoomBackupRestoreConcurrencyTest {
         try {
             BackupRestoreTestFixtures.seedBaseline(database)
             val baseline = BackupRestoreTestFixtures.dumpTables(database)
-            val repository = RoomBackupRestoreRepository(database)
+            val repository = RoomBackupRestoreRepository(TestDataSpaceFactory.forDatabase(database))
             val validated = BackupRestoreTestFixtures.validatedReplacementResult()
 
             armed.set(true)
@@ -186,7 +187,7 @@ class RoomBackupRestoreConcurrencyTest {
                 assertEquals(baseTransactions, withTimeout(5_000L) { transactionEmissions.receive() })
                 assertEquals(baseSnapshot, withTimeout(5_000L) { snapshotEmissions.receive() })
 
-                val result = RoomBackupRestoreRepository(database).restore(validated.preview)
+                val result = RoomBackupRestoreRepository(TestDataSpaceFactory.forDatabase(database)).restore(validated.preview)
                 assertTrue(result is BackupRestoreResult.Success)
 
                 // Every single-table Flow transitions strictly from full baseline to full restored state.
@@ -262,7 +263,7 @@ class RoomBackupRestoreConcurrencyTest {
                 ) { it.step() }
             }
 
-            val result = RoomBackupRestoreRepository(database).restore(validated.preview)
+            val result = RoomBackupRestoreRepository(TestDataSpaceFactory.forDatabase(database)).restore(validated.preview)
             assertEquals(
                 BackupRestoreResult.Failure(BackupRestoreError.ConstraintViolation),
                 result

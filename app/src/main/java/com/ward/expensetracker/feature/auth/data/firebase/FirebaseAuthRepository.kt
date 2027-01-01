@@ -9,6 +9,7 @@ import com.ward.expensetracker.feature.auth.domain.model.GoogleIdTokenOutcome
 import com.ward.expensetracker.feature.auth.domain.model.GoogleSignInPrompter
 import com.ward.expensetracker.feature.auth.domain.model.PendingAccountLink
 import com.ward.expensetracker.feature.auth.domain.repository.AuthRepository
+import com.ward.expensetracker.feature.auth.domain.repository.AuthSessionGuard
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -28,7 +29,7 @@ class FirebaseAuthRepository internal constructor(
     private val authGateway: FirebaseAuthGateway,
     private val googleCredentialCleaner: GoogleCredentialCleaner,
     private val observerScope: CoroutineScope
-) : AuthRepository {
+) : AuthRepository, AuthSessionGuard {
 
     @Inject
     constructor(
@@ -59,6 +60,14 @@ class FirebaseAuthRepository internal constructor(
 
     override fun isCloudAuthAvailable(): Boolean =
         runtimeAvailability.checkStatus() is FirebaseConfigurationStatus.Configured
+
+    override fun isUidActiveNow(expectedUid: String): Boolean {
+        if (expectedUid.isBlank()) return false
+        if (runtimeAvailability.checkStatus() !is FirebaseConfigurationStatus.Configured) {
+            return false
+        }
+        return authGateway.currentUser()?.uid == expectedUid
+    }
 
     override suspend fun registerWithEmail(
         email: String,

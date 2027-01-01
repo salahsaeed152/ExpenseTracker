@@ -1,8 +1,9 @@
 package com.ward.expensetracker.feature.backup.data.local
 
 import androidx.room3.withReadTransaction
-import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
 import com.ward.expensetracker.core.database.InitializationMarkerEntity
+import com.ward.expensetracker.core.dataspace.DataSpaceNotReadyException
+import com.ward.expensetracker.core.dataspace.LocalDataSpaceManager
 import com.ward.expensetracker.feature.accounts.data.local.AccountEntity
 import com.ward.expensetracker.feature.accounts.data.local.OpeningBalanceEntity
 import com.ward.expensetracker.feature.backup.domain.model.AccountBackupRecord
@@ -20,47 +21,52 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Reads all five persisted Room tables and the live SQLite `user_version` inside a single Room 3
- * read transaction without running domain validation or recalculating financial values.
- *
- * Snapshot rows are materialized into memory lists for the duration of export; JSON serialization
- * streams those rows directly to the target output stream without building a full JSON string.
+ * Reads all five persisted Room tables and the live SQLite `user_version` inside a single
+ * lease-protected, generation-checked Room 3 read transaction for the active local data space.
  */
 @Singleton
 class RoomBackupRepository @Inject constructor(
-    private val database: ExpenseTrackerDatabase
+    private val dataSpaceManager: LocalDataSpaceManager
 ) : BackupRepository {
 
-    override suspend fun readSnapshot(createdAtUtc: Long): BackupEnvelope =
-        database.withReadTransaction {
-            val schemaVersion = usePrepared("PRAGMA user_version") { statement ->
-                check(statement.step()) { "Unable to read database user_version" }
-                statement.getLong(0).toInt()
-            }
-            val accounts = database.accountDao().getAll().map(AccountEntity::toBackupRecord)
-            val categories = database.categoryDao().getAll().map(CategoryEntity::toBackupRecord)
-            val openingBalances = database.openingBalanceDao().getAll()
-                .map(OpeningBalanceEntity::toBackupRecord)
-            val transactions = database.transactionDao().getAll()
-                .map(TransactionEntity::toBackupRecord)
-            val initializationMarkers = database.initializationMarkerDao().getAll()
-                .map(InitializationMarkerEntity::toBackupRecord)
+    override suspend fun readSnapshot(createdAtUtc: Long): BackupEnvelope {
+        val activeSpace = dataSpaceManager.currentSpaceOrNull()
+            ?: throw DataSpaceNotReadyException(dataSpaceManager.state.value)
+        return dataSpaceManager.readBackupSnapshot(
+            expectedId = activeSpace.id,
+            expectedGeneration = activeSpace.generation
+        ) { database ->
+            database.withReadTransaction {
+                val schemaVersion = usePrepared("PRAGMA user_version") { statement ->
+                    check(statement.step()) { "Unable to read database user_version" }
+                    statement.getLong(0).toInt()
+                }
+                val accounts = database.accountDao().getAll().map(AccountEntity::toBackupRecord)
+                val categories = database.categoryDao().getAll().map(CategoryEntity::toBackupRecord)
+                val openingBalances = database.openingBalanceDao().getAll()
+                    .map(OpeningBalanceEntity::toBackupRecord)
+                val transactions = database.transactionDao().getAll()
+                    .map(TransactionEntity::toBackupRecord)
+                val initializationMarkers = database.initializationMarkerDao().getAll()
+                    .map(InitializationMarkerEntity::toBackupRecord)
 
-            BackupEnvelope(
-                applicationId = BackupFormatConstants.APPLICATION_ID,
-                backupFormatVersion = BackupFormatConstants.FORMAT_VERSION,
-                minCompatibleBackupVersion = BackupFormatConstants.MIN_COMPATIBLE_VERSION,
-                databaseSchemaVersion = schemaVersion,
-                createdAtUtc = createdAtUtc,
-                data = BackupDataSnapshot(
-                    accounts = accounts,
-                    categories = categories,
-                    openingBalances = openingBalances,
-                    transactions = transactions,
-                    initializationMarkers = initializationMarkers
+                BackupEnvelope(
+                    applicationId = BackupFormatConstants.APPLICATION_ID,
+                    backupFormatVersion = BackupFormatConstants.FORMAT_VERSION,
+                    minCompatibleBackupVersion = BackupFormatConstants.MIN_COMPATIBLE_VERSION,
+                    databaseSchemaVersion = schemaVersion,
+                    createdAtUtc = createdAtUtc,
+                    data = BackupDataSnapshot(
+                        accounts = accounts,
+                        categories = categories,
+                        openingBalances = openingBalances,
+                        transactions = transactions,
+                        initializationMarkers = initializationMarkers
+                    )
                 )
-            )
+            }
         }
+    }
 }
 
 private fun AccountEntity.toBackupRecord(): AccountBackupRecord = AccountBackupRecord(

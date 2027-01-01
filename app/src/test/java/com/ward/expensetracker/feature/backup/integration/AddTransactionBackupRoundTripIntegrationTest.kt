@@ -5,6 +5,7 @@ import androidx.room3.Room
 import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
+import com.ward.expensetracker.core.dataspace.TestDataSpaceFactory
 import com.ward.expensetracker.domain.model.Account
 import com.ward.expensetracker.domain.model.AccountType
 import com.ward.expensetracker.domain.model.Category
@@ -83,10 +84,12 @@ class AddTransactionBackupRoundTripIntegrationTest {
 
     @Test
     fun backupExportParseValidateRestorePreservesC8TransactionsTimestampsFeesAndBalances() {
-        val sourceAccountRepo = RoomAccountRepository(sourceDb)
-        val sourceObRepo = RoomOpeningBalanceRepository(sourceDb)
-        val sourceCatRepo = RoomCategoryRepository(sourceDb)
-        val sourceTxRepo = RoomTransactionRepository(sourceDb)
+        val sourceSpace = TestDataSpaceFactory.forDatabase(sourceDb)
+        val targetSpace = TestDataSpaceFactory.forDatabase(targetDb)
+        val sourceAccountRepo = RoomAccountRepository(sourceSpace)
+        val sourceObRepo = RoomOpeningBalanceRepository(sourceSpace)
+        val sourceCatRepo = RoomCategoryRepository(sourceSpace)
+        val sourceTxRepo = RoomTransactionRepository(sourceSpace)
 
         val seedTime = Instant.parse("2026-12-01T00:00:00Z")
         runBlocking {
@@ -177,7 +180,7 @@ class AddTransactionBackupRoundTripIntegrationTest {
         // Export -> Serialize -> Parse -> Validate -> Restore into targetDb.
         val balancesUseCase = CalculateAccountBalancesUseCase()
         val restoreResult = runBlocking {
-            val envelope = RoomBackupRepository(sourceDb).readSnapshot(createdAtUtc = 1_765_900_000_000L)
+            val envelope = RoomBackupRepository(sourceSpace).readSnapshot(createdAtUtc = 1_765_900_000_000L)
             val jsonBytes = ByteArrayOutputStream().apply {
                 BackupJsonCodec().write(envelope, this)
             }.toByteArray()
@@ -188,10 +191,10 @@ class AddTransactionBackupRoundTripIntegrationTest {
             val validated = importResult as BackupImportResult.Ready
 
             // Pre-seed unrelated row in targetDb to verify full atomic replacement.
-            RoomAccountRepository(targetDb).create(
+            RoomAccountRepository(targetSpace).create(
                 account("old-temp", "Stale Account", AccountType.CASH, Currency.EGP, seedTime)
             )
-            RestoreBackupUseCase(RoomBackupRestoreRepository(targetDb))(validated)
+            RestoreBackupUseCase(RoomBackupRestoreRepository(targetSpace))(validated)
         }
         assertTrue(restoreResult is BackupRestoreResult.Success)
 
@@ -202,9 +205,9 @@ class AddTransactionBackupRoundTripIntegrationTest {
         }
         assertFalse(hasFkViolation)
 
-        val restoredAccounts = runBlocking { RoomAccountRepository(targetDb).observeAll().first() }
-        val restoredOpeningBalances = runBlocking { RoomOpeningBalanceRepository(targetDb).observeAll().first() }
-        val restoredTransactions = runBlocking { RoomTransactionRepository(targetDb).observeAll().first() }
+        val restoredAccounts = runBlocking { RoomAccountRepository(targetSpace).observeAll().first() }
+        val restoredOpeningBalances = runBlocking { RoomOpeningBalanceRepository(targetSpace).observeAll().first() }
+        val restoredTransactions = runBlocking { RoomTransactionRepository(targetSpace).observeAll().first() }
 
         assertNull(restoredAccounts.firstOrNull { it.id == "old-temp" })
         assertEquals(sourceTransactions, restoredTransactions)

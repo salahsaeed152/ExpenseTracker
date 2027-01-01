@@ -620,5 +620,41 @@
     <string name="auth_error_provider_already_linked">طريقة تسجيل الدخول هذه مرتبطة بحسابك بالفعل.</string>
     <string name="auth_error_not_signed_in">سجّل الدخول أولًا لتنفيذ هذا الإجراء.</string>
     <string name="auth_error_firebase_not_configured">مصادقة Firebase غير مُعدة بعد.</string>
+    <string name="auth_action_show_password">إظهار كلمة المرور</string>
+    <string name="auth_action_hide_password">إخفاء كلمة المرور</string>
     <string name="auth_error_unexpected">تعذر إتمام طلب الحساب السحابي. يُرجى المحاولة مرة أخرى.</string>
+
+    <string name="session_loading_title">جارٍ تجهيز مساحة العمل…</string>
+    <string name="session_loading_subtitle">جارٍ التحقق من الجلسة وفتح مساحة بياناتك المحلية.</string>
+    <string name="session_loading_cd">جارٍ تجهيز مساحة البيانات المحلية</string>
+    <string name="session_error_migration_title">تعذر تجهيز البيانات المحلية</string>
+    <string name="session_error_migration_body">تم الاحتفاظ بسجلاتك المالية المحلية بأمان. أعد المحاولة لإتمام الإعداد.</string>
+    <string name="session_error_open_account_title">تعذر فتح بيانات الحساب</string>
+    <string name="session_error_open_account_body">تعذر فتح قاعدة البيانات المحلية لهذا الحساب. لن يعود التطبيق تلقائيًا إلى حساب آخر أو الوضع المحلي. أعد المحاولة أو سجّل الخروج لاستخدام الوضع المحلي.</string>
+    <string name="session_error_open_guest_title">تعذر فتح بيانات الوضع المحلي</string>
+    <string name="session_error_open_guest_body">تعذر فتح قاعدة البيانات المحلية للوضع المحلي بأمان. يُرجى إعادة المحاولة.</string>
+    <string name="session_error_verification_title">تعذر التحقق من جلسة الحساب</string>
+    <string name="session_error_verification_body">تغيّرت جلسة المصادقة قبل اكتمال فتح البيانات المحلية. أعد المحاولة للمطابقة بأمان.</string>
+    <string name="session_action_retry">إعادة المحاولة</string>
+    <string name="session_action_sign_out_local">تسجيل الخروج إلى الوضع المحلي</string>
+
+    <string name="guest_link_title">نقل البيانات المحلية إلى هذا الحساب؟</string>
+    <string name="guest_link_subtitle_with_email">تم تسجيل الدخول باسم %1$s. لا يمتلك هذا الحساب مساحة بيانات محلية على هذا الجهاز بعد.</string>
+    <string name="guest_link_subtitle_generic">لا يمتلك هذا الحساب المسجل مساحة بيانات محلية على هذا الجهاز بعد.</string>
+    <string name="guest_link_summary_title">البيانات المحلية الموجودة على هذا الجهاز</string>
+    <string name="guest_link_local_only_note">لا يتم رفع أي شيء أو مزامنته إلى السحابة. تبقى سجلات الوضع المحلي دون تعديل حتى يكتمل التحقق.</string>
+    <string name="guest_link_action_move">نقل البيانات المحلية إلى هذا الحساب</string>
+    <string name="guest_link_action_fresh">البدء بحساب فارغ</string>
+    <string name="guest_link_fresh_helper">تبقى بيانات الوضع المحلي محفوظة بشكل منفصل عند تسجيل الخروج.</string>
+    <string name="guest_link_in_progress">جارٍ نقل بياناتك المحلية والتحقق منها…</string>
+    <string name="guest_link_error_title">تعذر إتمام نقل البيانات المحلية</string>
+    <string name="guest_link_error_body">بقيت بياناتك المحلية الأصلية آمنة دون تغيير. يمكنك إعادة محاولة النقل أو البدء بحساب فارغ.</string>
+
+    <string name="guest_notice_moved_title">تم نقل البيانات المحلية إلى هذا الحساب</string>
+    <string name="guest_notice_moved_body">أصبحت سجلاتك المحلية الموثقة محفوظة الآن في المساحة المحلية لهذا الحساب.</string>
+    <string name="guest_notice_fresh_title">تم البدء بحساب فارغ</string>
+    <string name="guest_notice_fresh_body">تبقى بيانات الوضع المحلي محفوظة بشكل منفصل على هذا الجهاز عند تسجيل الخروج.</string>
+    <string name="guest_notice_existing_kept_title">تم تحميل بيانات الحساب الحالية</string>
+    <string name="guest_notice_existing_kept_body">يمتلك هذا الحساب بيانات محلية على هذا الجهاز بالفعل. تم الاحتفاظ ببيانات الوضع المحلي بشكل منفصل دون دمج أو استبدال.</string>
+    <string name="guest_notice_action_dismiss">إغلاق</string>
 </resources>
