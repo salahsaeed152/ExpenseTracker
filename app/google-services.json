@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "200702097878",
+    "project_id": "expensetracker-ccfac",
+    "storage_bucket": "expensetracker-ccfac.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:200702097878:android:7a6c6a3a6ebce739024c77",
+        "android_client_info": {
+          "package_name": "com.ward.expensetracker"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "200702097878-apkaco4opem5taabrt9557trnlocj2s6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ward.expensetracker",
+            "certificate_hash": "e6944769a0dbdfdc6ccca8f397b17e72e551bd05"
+          }
+        },
+        {
+          "client_id": "200702097878-h77vsjjeuka2dr78rv54e227g0lq3v5s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ward.expensetracker",
+            "certificate_hash": "ace1235bc33d6e8e19b541bfd0f3e343c5941860"
+          }
+        },
+        {
+          "client_id": "200702097878-nqj5uu7540enntnfedjr736cclulrtft.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdvrNzBYIh5skfce5GYnuJSqQ2_sljaEc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "200702097878-nqj5uu7540enntnfedjr736cclulrtft.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
