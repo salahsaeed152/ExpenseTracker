@@ -528,4 +528,81 @@
     <string name="splash_logo_cd">ExpenseTracker logo</string>
     <string name="settings_changing_language_message">Changing Language...</string>
     <string name="settings_changing_language_cd">Changing application language</string>
+
+    <string name="settings_section_cloud_account">Cloud Account</string>
+    <string name="auth_mode_badge_local">Local mode (active)</string>
+    <string name="auth_mode_badge_signed_in">Cloud account connected</string>
+    <string name="auth_local_mode_description">ExpenseTracker works completely offline on this device. Signing in is optional and prepares your account for upcoming cloud backup and multi-device sync.</string>
+    <string name="auth_cloud_sync_future_note">Phase 1 account identity only: local data remains on this device and no automatic cloud sync occurs yet.</string>
+    <string name="auth_unavailable_title">Cloud sign-in unavailable</string>
+    <string name="auth_unavailable_message">Firebase authentication is not configured in this build yet. All local accounts, transactions, reports, and JSON backups continue working offline.</string>
+    <string name="auth_unavailable_init_failed_message">Cloud authentication couldn\'t initialize on this device. All local features remain fully available.</string>
+
+    <string name="auth_action_open_sign_in">Sign in or create account</string>
+    <string name="auth_action_continue_google">Continue with Google</string>
+    <string name="auth_action_sign_in">Sign in</string>
+    <string name="auth_action_create_account">Create account</string>
+    <string name="auth_action_forgot_password">Forgot password?</string>
+    <string name="auth_action_send_reset">Send reset link</string>
+    <string name="auth_action_back_to_sign_in">Back to sign in</string>
+    <string name="auth_action_cancel">Cancel</string>
+    <string name="auth_action_sign_out">Sign out</string>
+    <string name="auth_action_link_google">Link Google account</string>
+    <string name="auth_action_send_verification">Send verification email</string>
+    <string name="auth_action_refresh_status">Refresh status</string>
+    <string name="auth_action_send_password_reset">Reset password</string>
+    <string name="auth_action_verify_and_link">Verify &amp; link Google</string>
+
+    <string name="auth_dialog_sign_in_title">Sign in to Cloud Account</string>
+    <string name="auth_dialog_create_account_title">Create Cloud Account</string>
+    <string name="auth_dialog_reset_password_title">Reset password</string>
+    <string name="auth_dialog_reset_password_helper">Enter your email address and we will send instructions to reset your password.</string>
+    <string name="auth_field_email_label">Email address</string>
+    <string name="auth_field_password_label">Password</string>
+    <string name="auth_field_confirm_password_label">Confirm password</string>
+    <string name="auth_password_helper_min_length">Use at least 6 characters.</string>
+
+    <string name="auth_signed_in_as_label">Signed in as</string>
+    <string name="auth_providers_label">Sign-in methods</string>
+    <string name="auth_provider_email_password">Email &amp; Password</string>
+    <string name="auth_provider_google">Google</string>
+    <string name="auth_email_verified_badge">Email verified</string>
+    <string name="auth_email_unverified_badge">Email not verified</string>
+    <string name="auth_sign_out_local_note">Signing out keeps all your local accounts and transactions on this device.</string>
+    <string name="auth_progress_cd">Cloud account operation in progress</string>
+
+    <string name="auth_link_dialog_title">Link Google to existing account</string>
+    <string name="auth_link_dialog_message">An account already exists for this email using Email &amp; Password. Enter your password to verify ownership and link Google without creating duplicate accounts.</string>
+    <string name="auth_link_dialog_message_unknown_email">An existing Email &amp; Password account matches this Google sign-in. Enter your email and password to link Google securely.</string>
+
+    <string name="auth_validation_email_empty">Enter your email address.</string>
+    <string name="auth_validation_email_invalid">Enter a valid email address.</string>
+    <string name="auth_validation_password_empty">Enter your password.</string>
+    <string name="auth_validation_password_too_short">Password must be at least 6 characters.</string>
+    <string name="auth_validation_passwords_mismatch">Passwords do not match.</string>
+
+    <string name="auth_notice_signed_in">Signed in successfully. Your local data remains untouched.</string>
+    <string name="auth_notice_account_created">Cloud account created. Verify your email address when convenient.</string>
+    <string name="auth_notice_google_linked">Google account linked successfully.</string>
+    <string name="auth_notice_verification_sent">Verification email sent. Check your inbox, then tap Refresh status.</string>
+    <string name="auth_notice_status_refreshed">Account verification status updated.</string>
+    <string name="auth_notice_password_reset_sent">If an account exists for that email, a password reset link has been sent.</string>
+    <string name="auth_notice_signed_out">Signed out. ExpenseTracker is running in Local mode.</string>
+
+    <string name="auth_error_invalid_email">The email address format is invalid.</string>
+    <string name="auth_error_weak_password">Choose a stronger password (at least 6 characters).</string>
+    <string name="auth_error_invalid_credentials">Email or password is incorrect.</string>
+    <string name="auth_error_email_in_use">An account with this email already exists. Try signing in instead.</string>
+    <string name="auth_error_user_disabled">This cloud account has been disabled.</string>
+    <string name="auth_error_network">Network unavailable. Check your connection and try again.</string>
+    <string name="auth_error_too_many_requests">Too many attempts. Please wait a moment and try again.</string>
+    <string name="auth_error_requires_recent_login">Please sign in again before completing this security action.</string>
+    <string name="auth_error_google_cancelled">Google sign-in was cancelled.</string>
+    <string name="auth_error_google_unavailable">Google sign-in is unavailable on this device or not configured yet.</string>
+    <string name="auth_error_linking_conflict">This email is already registered with another sign-in method. Link your account to continue.</string>
+    <string name="auth_error_credential_already_in_use">This Google account is already linked to a different cloud account.</string>
+    <string name="auth_error_provider_already_linked">This sign-in method is already linked to your account.</string>
+    <string name="auth_error_not_signed_in">Sign in first to perform this action.</string>
+    <string name="auth_error_firebase_not_configured">Firebase authentication is not configured yet.</string>
+    <string name="auth_error_unexpected">Couldn\'t complete cloud account request. Please try again.</string>
 </resources>

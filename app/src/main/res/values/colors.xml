@@ -10,4 +10,6 @@
     <!-- Keep in sync with TealBackgroundLight / TealBackgroundDark in ui/theme/Color.kt -->
     <color name="app_window_background_light">#FFF4F8F7</color>
     <color name="app_window_background_dark">#FF0C1514</color>
+    <!-- Keep in sync with SplashGradientMiddle / BrandWalletTileBg in ui/theme/Color.kt -->
+    <color name="splash_background_teal">#FF0D5C56</color>
 </resources>

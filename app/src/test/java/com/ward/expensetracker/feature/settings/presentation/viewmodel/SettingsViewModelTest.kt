@@ -155,63 +155,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun selectLanguageSwitchesBetweenArabicAndEnglishWithoutTouchingRepository() =
-        runTest(dispatcher) {
-            val viewModel = viewModel()
-            runCurrent()
-            preferencesRepository.emit(AppPreferences(language = AppLanguage.ENGLISH))
-            runCurrent()
-
-            viewModel.selectLanguage(AppLanguage.ARABIC)
-            advanceUntilIdle()
-            assertEquals(listOf("ar"), localeGateway.setCalls)
-            assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
-            assertNull(viewModel.uiState.value.saveError)
-            assertNull(viewModel.uiState.value.activeOperation)
-
-            viewModel.selectLanguage(AppLanguage.ENGLISH)
-            advanceUntilIdle()
-            assertEquals(listOf("ar", "en"), localeGateway.setCalls)
-            assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
-            assertTrue(preferencesRepository.themeUpdates.isEmpty())
-            assertTrue(preferencesRepository.currencyUpdates.isEmpty())
-        }
-
-    @Test
-    fun selectLanguageShowsLoadingStateBeforeApplyingLocaleAndClearsAfterSettle() =
-        runTest(dispatcher) {
-            val viewModel = viewModel()
-            runCurrent()
-            preferencesRepository.emit(AppPreferences(language = AppLanguage.ENGLISH))
-            runCurrent()
-
-            viewModel.selectLanguage(AppLanguage.ARABIC)
-            runCurrent()
-
-            assertEquals(SettingsOperation.UPDATE_LANGUAGE, viewModel.uiState.value.activeOperation)
-            assertTrue(viewModel.uiState.value.isLanguageSwitching)
-            assertTrue(localeGateway.setCalls.isEmpty())
-
-            // Duplicate taps while switching are ignored.
-            viewModel.selectLanguage(AppLanguage.ENGLISH)
-            viewModel.selectLanguage(AppLanguage.ARABIC)
-
-            advanceTimeBy(viewModel.preLanguageApplyDelayMs)
-            runCurrent()
-
-            assertEquals(listOf("ar"), localeGateway.setCalls)
-            assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
-            assertEquals(SettingsOperation.UPDATE_LANGUAGE, viewModel.uiState.value.activeOperation)
-
-            advanceUntilIdle()
-
-            assertNull(viewModel.uiState.value.activeOperation)
-            assertFalse(viewModel.uiState.value.isLanguageSwitching)
-            assertEquals(listOf("ar"), localeGateway.setCalls)
-        }
-
-    @Test
-    fun onScreenResumedSyncsLanguageFromSystemLocaleChanges() = runTest(dispatcher) {
+    fun syncActiveLanguageAndOnScreenResumedUpdateStateFromController() = runTest(dispatcher) {
         val viewModel = viewModel()
         runCurrent()
         preferencesRepository.emit(AppPreferences(language = AppLanguage.ENGLISH))
@@ -219,48 +163,28 @@ class SettingsViewModelTest {
         assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
 
         localeGateway.appLocaleTags = "ar"
+        viewModel.syncActiveLanguage()
+        assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
+        assertNull(viewModel.uiState.value.activeOperation)
+
+        localeGateway.appLocaleTags = "en"
         viewModel.onScreenResumed()
-
-        assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
+        assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
         assertNull(viewModel.uiState.value.activeOperation)
     }
 
     @Test
-    fun selectLanguageIsNoOpWhenAlreadyActive() = runTest(dispatcher) {
-        localeGateway.appLocaleTags = "ar"
-        val viewModel = viewModel()
-        runCurrent()
-
-        viewModel.selectLanguage(AppLanguage.ARABIC)
-        advanceUntilIdle()
-
-        assertTrue(localeGateway.setCalls.isEmpty())
-        assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
-        assertNull(viewModel.uiState.value.activeOperation)
-    }
-
-    @Test
-    fun selectLanguageFailureSetsErrorAndSubsequentSuccessClearsIt() = runTest(dispatcher) {
+    fun syncActiveLanguageIgnoresControllerExceptionsGracefully() = runTest(dispatcher) {
         val viewModel = viewModel()
         runCurrent()
         preferencesRepository.emit(AppPreferences(language = AppLanguage.ENGLISH))
         runCurrent()
 
-        localeGateway.setError = IllegalStateException("locale failure")
-        viewModel.selectLanguage(AppLanguage.ARABIC)
-        advanceUntilIdle()
+        localeGateway.getError = IllegalStateException("locale read failure")
+        viewModel.syncActiveLanguage()
 
-        assertEquals(SettingsSaveError.LanguageUpdateFailed, viewModel.uiState.value.saveError)
         assertEquals(AppLanguage.ENGLISH, viewModel.uiState.value.language)
-        assertNull(viewModel.uiState.value.activeOperation)
-
-        localeGateway.setError = null
-        viewModel.selectLanguage(AppLanguage.ARABIC)
-        advanceUntilIdle()
-
         assertNull(viewModel.uiState.value.saveError)
-        assertEquals(AppLanguage.ARABIC, viewModel.uiState.value.language)
-        assertEquals(listOf("ar"), localeGateway.setCalls)
     }
 
     @Test
@@ -440,11 +364,11 @@ class SettingsViewModelTest {
         assertEquals(AppThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
 
         viewModel.selectDefaultCurrency(Currency.USD)
-        viewModel.selectLanguage(AppLanguage.ARABIC)
+        viewModel.selectThemeMode(AppThemeMode.LIGHT)
         runCurrent()
 
         assertTrue(preferencesRepository.currencyUpdates.isEmpty())
-        assertTrue(localeGateway.setCalls.isEmpty())
+        assertTrue(preferencesRepository.themeUpdates.isEmpty())
 
         gate.complete(Unit)
         advanceUntilIdle()
@@ -460,12 +384,12 @@ class SettingsViewModelTest {
         }
         val viewModel = viewModel()
         runCurrent()
-        localeGateway.setError = IllegalStateException("save error")
-        viewModel.selectLanguage(AppLanguage.ARABIC)
+        preferencesRepository.themeUpdateError = IllegalStateException("save error")
+        viewModel.selectThemeMode(AppThemeMode.DARK)
         advanceUntilIdle()
 
         assertEquals(SettingsObservationError.Unexpected, viewModel.uiState.value.observationError)
-        assertEquals(SettingsSaveError.LanguageUpdateFailed, viewModel.uiState.value.saveError)
+        assertEquals(SettingsSaveError.ThemeModeUpdateFailed, viewModel.uiState.value.saveError)
 
         viewModel.clearSaveError()
         assertNull(viewModel.uiState.value.saveError)
@@ -486,8 +410,12 @@ class SettingsViewModelTest {
     ) : AppLocaleGateway {
         val setCalls = mutableListOf<String>()
         var setError: Throwable? = null
+        var getError: Throwable? = null
 
-        override fun getApplicationLocaleTags(): String = appLocaleTags
+        override fun getApplicationLocaleTags(): String {
+            getError?.let { throw it }
+            return appLocaleTags
+        }
 
         override fun setApplicationLocaleTags(languageTags: String) {
             setError?.let { throw it }

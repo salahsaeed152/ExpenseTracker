@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back metallic gold coin -->
+    <path
+        android:fillColor="#FFF59E0B"
+        android:strokeColor="#FFD97706"
+        android:strokeWidth="0.9"
+        android:pathData="M57,34.25A7.75,7.75 0 1,0 57,49.75A7.75,7.75 0 1,0 57,34.25Z" />
+    <path
+        android:fillColor="#FFFBBF24"
+        android:pathData="M57,36.25A5.75,5.75 0 1,0 57,47.75A5.75,5.75 0 1,0 57,36.25Z" />
+
+    <!-- Front metallic gold coin -->
+    <path
+        android:fillColor="#FFF59E0B"
+        android:strokeColor="#FFD97706"
+        android:strokeWidth="0.9"
+        android:pathData="M47.5,36.75A7.25,7.25 0 1,0 47.5,51.25A7.25,7.25 0 1,0 47.5,36.75Z" />
+    <path
+        android:fillColor="#FFFBBF24"
+        android:pathData="M47.5,38.65A5.35,5.35 0 1,0 47.5,49.35A5.35,5.35 0 1,0 47.5,38.65Z" />
+
+    <!-- Subtle top pocket depth -->
+    <path
+        android:fillColor="#FF0D5C56"
+        android:pathData="M38,42.5H64.5A1.5,1.5 0 0,1 66,44V45A1.5,1.5 0 0,1 64.5,46.5H38A1.5,1.5 0 0,1 36.5,45V44A1.5,1.5 0 0,1 38,42.5Z" />
+
+    <!-- Subtle bottom wallet shadow -->
+    <path
+        android:fillColor="#FFE6F4F1"
+        android:pathData="M38,44.25H66A5,5 0 0,1 71,49.25V68.25A5,5 0 0,1 66,73.25H38A5,5 0 0,1 33,68.25V49.25A5,5 0 0,1 38,44.25Z" />
+
+    <!-- Main white rounded wallet -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,43H66A5,5 0 0,1 71,48V67A5,5 0 0,1 66,72H38A5,5 0 0,1 33,67V48A5,5 0 0,1 38,43Z" />
+
+    <!-- Pocket lip fold line -->
+    <path
+        android:fillColor="#D90D5C56"
+        android:pathData="M37.95,44.75H67.05A0.95,0.95 0 0,1 68,45.7A0.95,0.95 0 0,1 67.05,46.65H37.95A0.95,0.95 0 0,1 37,45.7A0.95,0.95 0 0,1 37.95,44.75Z" />
+
+    <!-- Clasp outline & white clasp tab -->
+    <path
+        android:fillColor="#FF0D5C56"
+        android:pathData="M66.6,52.55H71.3A5.15,5.15 0 0,1 76.45,57.7A5.15,5.15 0 0,1 71.3,62.85H66.6A5.15,5.15 0 0,1 61.45,57.7A5.15,5.15 0 0,1 66.6,52.55Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M67.7,53.45H70.8A4.25,4.25 0 0,1 75.05,57.7A4.25,4.25 0 0,1 70.8,61.95H67.7A4.25,4.25 0 0,1 63.45,57.7A4.25,4.25 0 0,1 67.7,53.45Z" />
+    <path
+        android:fillColor="#FF0D5C56"
+        android:pathData="M67.7,56.1A1.6,1.6 0 1,0 67.7,59.3A1.6,1.6 0 1,0 67.7,56.1Z" />
+
+    <!-- Bright emerald upward growth chart & arrow -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF10B981"
+        android:strokeWidth="3.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M49,74L58,64.5L63,69L74,57.5" />
+    <path
+        android:fillColor="#FF34D399"
+        android:pathData="M77,54.5L68.5,55.5L76,63Z" />
+</vector>

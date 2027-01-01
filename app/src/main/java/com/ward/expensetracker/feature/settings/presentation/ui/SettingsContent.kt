@@ -98,6 +98,7 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     isExternalOperationActive: Boolean = false,
     onManageCategoriesClick: () -> Unit = {},
+    cloudAccountSection: (@Composable (controlsEnabled: Boolean) -> Unit)? = null,
     backupSection: (@Composable (controlsEnabled: Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -223,6 +224,8 @@ fun SettingsContent(
                             controlsEnabled = controlsEnabled,
                             onManageCategoriesClick = onManageCategoriesClick
                         )
+
+                        cloudAccountSection?.invoke(controlsEnabled)
 
                         backupSection?.invoke(controlsEnabled)
 

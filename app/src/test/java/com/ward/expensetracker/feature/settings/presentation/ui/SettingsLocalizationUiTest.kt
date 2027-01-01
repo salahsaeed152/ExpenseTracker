@@ -219,4 +219,37 @@ class SettingsLocalizationUiTest {
         composeRule.onNodeWithTag("language_switch_loading_overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Changing Language...").assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun inlineSavingIndicatorRemainsActiveForBackupAndThemeUpdatesOnly() {
+        composeRule.setContent {
+            ExpenseTrackerTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    SettingsContent(
+                        uiState = SettingsUiState(
+                            preferences = AppPreferences(
+                                language = AppLanguage.ENGLISH,
+                                themeMode = AppThemeMode.SYSTEM,
+                                defaultCurrency = Currency.EGP
+                            ),
+                            isLoading = false,
+                            hasObservedPreferences = true,
+                            activeOperation = com.ward.expensetracker.feature.settings.presentation.viewmodel.SettingsOperation.UPDATE_THEME_MODE
+                        ),
+                        onBackClick = {},
+                        onLanguageSelected = {},
+                        onThemeModeSelected = {},
+                        onDefaultCurrencySelected = {},
+                        onRetryObservation = {},
+                        onDismissSaveError = {},
+                        isExternalOperationActive = false
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_saving_indicator").assertIsDisplayed()
+    }
 }

@@ -1,10 +1,6 @@
 package com.ward.expensetracker.core.presentation
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import android.view.View
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -20,14 +16,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,35 +35,28 @@ import androidx.compose.ui.unit.dp
 import com.ward.expensetracker.R
 import com.ward.expensetracker.ui.theme.AppSpacing
 import com.ward.expensetracker.ui.theme.LocalBrandColors
-import kotlinx.coroutines.launch
 
 /**
  * Branded cold-start splash screen following the approved deep teal/emerald gradient mockup:
  * centered wallet icon mark, brand name, localized tagline, and subtle mint/emerald bottom waves.
+ *
+ * Renders immediately at full visual continuity so Android 12+ system splash exit cross-dissolves
+ * smoothly without a second fade-in restart. Fires [onFirstFrameDrawn] strictly once after the
+ * first draw pass finishes committing on the host view.
  */
 @Composable
 fun BrandSplashScreen(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onFirstFrameDrawn: () -> Unit = {}
 ) {
     val brandColors = LocalBrandColors.current
-    val contentAlpha = remember { Animatable(0f) }
-    val logoScale = remember { Animatable(0.90f) }
+    val hostView = LocalView.current
+    val currentOnFirstFrameDrawn by rememberUpdatedState(onFirstFrameDrawn)
+    val firstFrameSignal = remember(hostView) { FirstFrameDrawSignal(hostView) }
 
-    LaunchedEffect(Unit) {
-        launch {
-            contentAlpha.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
-            )
-        }
-        launch {
-            logoScale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+    DisposableEffect(firstFrameSignal) {
+        onDispose {
+            firstFrameSignal.cancel()
         }
     }
 
@@ -80,6 +72,12 @@ fun BrandSplashScreen(
                     )
                 )
             )
+            .drawWithContent {
+                drawContent()
+                firstFrameSignal.notifyDrawn {
+                    currentOnFirstFrameDrawn()
+                }
+            }
             .testTag("brand_splash_screen"),
         contentAlignment = Alignment.Center
     ) {
@@ -139,10 +137,7 @@ fun BrandSplashScreen(
         Column(
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = AppSpacing.Large)
-                .graphicsLayer {
-                    alpha = contentAlpha.value
-                },
+                .padding(horizontal = AppSpacing.Large),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -150,12 +145,7 @@ fun BrandSplashScreen(
                 size = 112.dp,
                 showTileBackground = true,
                 contentDescription = stringResource(R.string.splash_logo_cd),
-                modifier = Modifier
-                    .graphicsLayer {
-                        scaleX = logoScale.value
-                        scaleY = logoScale.value
-                    }
-                    .testTag("brand_splash_logo")
+                modifier = Modifier.testTag("brand_splash_logo")
             )
 
             Spacer(modifier = Modifier.height(AppSpacing.Large))
@@ -180,5 +170,32 @@ fun BrandSplashScreen(
                 modifier = Modifier.testTag("brand_splash_tagline")
             )
         }
+    }
+}
+
+private class FirstFrameDrawSignal(private val hostView: View) {
+    private var scheduled = false
+    private var completed = false
+    private var disposed = false
+    private var pendingRunnable: Runnable? = null
+
+    fun notifyDrawn(onCommitted: () -> Unit) {
+        if (scheduled || completed || disposed) return
+        scheduled = true
+        val runnable = Runnable {
+            pendingRunnable = null
+            if (!disposed && !completed) {
+                completed = true
+                onCommitted()
+            }
+        }
+        pendingRunnable = runnable
+        hostView.post(runnable)
+    }
+
+    fun cancel() {
+        disposed = true
+        pendingRunnable?.let(hostView::removeCallbacks)
+        pendingRunnable = null
     }
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ExpenseTracker.Starting" parent="Theme.ExpenseTracker">
+        <item name="android:windowBackground">@color/splash_background_teal</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background_teal</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_brand_mark</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+</resources>

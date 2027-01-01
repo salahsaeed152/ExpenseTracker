@@ -2,6 +2,7 @@ package com.ward.expensetracker.feature.settings.presentation.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -9,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -33,8 +35,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,15 +76,36 @@ import com.ward.expensetracker.ui.theme.LocalBrandColors
  * centered wallet logo inside a rotating emerald-mint progress ring, localized message, and
  * animated horizontal progress bar underneath.
  */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun LanguageSwitchLoadingOverlay(
     visible: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOverlayEntered: () -> Unit = {}
 ) {
     BackHandler(enabled = visible) {}
 
-    AnimatedVisibility(
-        visible = visible,
+    val currentOnOverlayEntered by rememberUpdatedState(onOverlayEntered)
+    val visibilityTransition = updateTransition(
+        targetState = visible,
+        label = "language_switch_overlay_visibility"
+    )
+
+    LaunchedEffect(
+        visibilityTransition.currentState,
+        visibilityTransition.targetState,
+        visibilityTransition.isRunning
+    ) {
+        if (visibilityTransition.targetState &&
+            visibilityTransition.currentState &&
+            !visibilityTransition.isRunning
+        ) {
+            currentOnOverlayEntered()
+        }
+    }
+
+    visibilityTransition.AnimatedVisibility(
+        visible = { it },
         enter = fadeIn(animationSpec = tween(durationMillis = 160)),
         exit = fadeOut(animationSpec = tween(durationMillis = 200)),
         modifier = modifier

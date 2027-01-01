@@ -1,10 +1,18 @@
 package com.ward.expensetracker
 
+import android.animation.ObjectAnimator
+import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.window.SplashScreenView
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -18,13 +26,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.animation.doOnEnd
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ward.expensetracker.core.presentation.BrandSplashScreen
 import com.ward.expensetracker.feature.settings.domain.model.AppThemeMode
 import com.ward.expensetracker.feature.settings.domain.repository.PreferencesRepository
+import com.ward.expensetracker.feature.settings.presentation.viewmodel.LanguageSwitchViewModel
 import com.ward.expensetracker.navigation.ExpenseTrackerApp
 import com.ward.expensetracker.ui.theme.ExpenseTrackerTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,21 +47,39 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var preferencesRepository: PreferencesRepository
 
+    private val languageSwitchViewModel: LanguageSwitchViewModel by viewModels()
+
+    private var hasBrandSplashDrawnFirstFrame = false
+    private var pendingSplashScreenView: SplashScreenView? = null
+    private var activeSplashExitAnimator: ObjectAnimator? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_ExpenseTracker)
         super.onCreate(savedInstanceState)
+
+        val isColdLaunch = savedInstanceState == null
+        hasBrandSplashDrawnFirstFrame = false
+        pendingSplashScreenView = null
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            configureAndroid12SplashExit(isColdLaunch = isColdLaunch)
+        }
+
         enableEdgeToEdge()
         setContent {
-            var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
-            var minSplashElapsed by remember { mutableStateOf(savedInstanceState != null) }
+            // Cold-launch-only visibility; never persisted across config changes or state restoration.
+            var showSplash by remember { mutableStateOf(isColdLaunch) }
+            var minSplashElapsed by remember { mutableStateOf(!isColdLaunch) }
 
             val initialPreferences = remember { preferencesRepository.lastKnownPreferences }
             val preferences by preferencesRepository.preferences.collectAsStateWithLifecycle(
                 initialValue = initialPreferences
             )
+            val languageSwitchState by languageSwitchViewModel.uiState.collectAsStateWithLifecycle()
 
             LaunchedEffect(showSplash) {
                 if (showSplash) {
-                    delay(MIN_SPLASH_DURATION_MS.milliseconds)
+                    delay(BRAND_SPLASH_HOLD_MS.milliseconds)
                     minSplashElapsed = true
                 }
             }
@@ -84,7 +111,13 @@ class MainActivity : AppCompatActivity() {
             ExpenseTrackerTheme(darkTheme = darkTheme) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (preferences != null) {
-                        ExpenseTrackerApp()
+                        ExpenseTrackerApp(
+                            languageSwitchState = languageSwitchState,
+                            onLanguageSelected = languageSwitchViewModel::requestLanguageSwitch,
+                            onLanguageOverlayEntered = languageSwitchViewModel::onOverlayEntered,
+                            onTargetLocaleDrawn = languageSwitchViewModel::onTargetUiDrawn,
+                            onDismissLanguageSwitchError = languageSwitchViewModel::consumeError
+                        )
                     } else if (!showSplash) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
@@ -96,15 +129,80 @@ class MainActivity : AppCompatActivity() {
                         visible = showSplash,
                         exit = fadeOut(animationSpec = tween(durationMillis = SPLASH_EXIT_FADE_MS))
                     ) {
-                        BrandSplashScreen()
+                        BrandSplashScreen(
+                            onFirstFrameDrawn = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    onBrandSplashFirstFrameDrawn()
+                                }
+                            }
+                        )
                     }
                 }
             }
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        window?.decorView?.layoutDirection = newConfig.layoutDirection
+    }
+
+    override fun onDestroy() {
+        activeSplashExitAnimator?.cancel()
+        activeSplashExitAnimator = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            pendingSplashScreenView?.remove()
+            pendingSplashScreenView = null
+        }
+        super.onDestroy()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun configureAndroid12SplashExit(isColdLaunch: Boolean) {
+        splashScreen.setOnExitAnimationListener { splashScreenView ->
+            if (!isColdLaunch || isFinishing || isDestroyed) {
+                splashScreenView.remove()
+                return@setOnExitAnimationListener
+            }
+
+            if (hasBrandSplashDrawnFirstFrame) {
+                crossDissolveSplashView(splashScreenView)
+            } else {
+                pendingSplashScreenView = splashScreenView
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun onBrandSplashFirstFrameDrawn() {
+        hasBrandSplashDrawnFirstFrame = true
+        val pending = pendingSplashScreenView ?: return
+        pendingSplashScreenView = null
+        if (isFinishing || isDestroyed) {
+            pending.remove()
+            return
+        }
+        crossDissolveSplashView(pending)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun crossDissolveSplashView(splashScreenView: SplashScreenView) {
+        activeSplashExitAnimator?.cancel()
+        val fadeOut = ObjectAnimator.ofFloat(splashScreenView, View.ALPHA, 1f, 0f).apply {
+            duration = NATIVE_SPLASH_HANDOFF_FADE_MS
+            interpolator = DecelerateInterpolator()
+            doOnEnd {
+                activeSplashExitAnimator = null
+                splashScreenView.remove()
+            }
+        }
+        activeSplashExitAnimator = fadeOut
+        fadeOut.start()
+    }
+
     private companion object {
-        const val MIN_SPLASH_DURATION_MS = 1200L
+        const val BRAND_SPLASH_HOLD_MS = 650L
         const val SPLASH_EXIT_FADE_MS = 300
+        const val NATIVE_SPLASH_HANDOFF_FADE_MS = 180L
     }
 }
