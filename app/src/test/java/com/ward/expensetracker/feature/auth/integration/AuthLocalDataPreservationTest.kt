@@ -1,10 +1,13 @@
 package com.ward.expensetracker.feature.auth.integration
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import android.os.Looper
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.FirebaseApp
 import com.ward.expensetracker.ExpenseTrackerApplication
 import com.ward.expensetracker.MainActivity
 import com.ward.expensetracker.core.database.ExpenseTrackerDatabase
@@ -82,21 +85,101 @@ class AuthLocalDataPreservationTest {
     }
 
     @Test
-    fun appStartsCleanlyWithoutFirebaseConfigAndLocalFeaturesRemainOperational() {
+    fun appStartsCleanlyRegardlessOfFirebaseConfigAndLocalFeaturesRemainOperational() {
         val context: Context = ApplicationProvider.getApplicationContext<ExpenseTrackerApplication>()
         val availability = AndroidFirebaseRuntimeAvailability(context)
+        val status = availability.checkStatus()
 
-        // In unconfigured test/local builds without google-services.json, runtime check returns Unconfigured
-        // instead of throwing IllegalStateException.
-        assertEquals(
-            FirebaseConfigurationStatus.Unconfigured(CloudAvailabilityUnavailableReason.NOT_CONFIGURED),
-            availability.checkStatus()
+        val hasGoogleAppId = context.resources.getIdentifier(
+            "google_app_id",
+            "string",
+            context.packageName
+        ) != 0
+        val webClientIdResId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
         )
+
+        if (hasGoogleAppId) {
+            assertTrue(
+                "Expected Configured when google_app_id resource is bundled, got $status",
+                status is FirebaseConfigurationStatus.Configured
+            )
+            if (webClientIdResId != 0) {
+                val expectedWebClientId = context.getString(webClientIdResId).trim()
+                assertEquals(
+                    expectedWebClientId,
+                    (status as FirebaseConfigurationStatus.Configured).webClientId
+                )
+            }
+        } else {
+            assertEquals(
+                FirebaseConfigurationStatus.Unconfigured(CloudAvailabilityUnavailableReason.NOT_CONFIGURED),
+                status
+            )
+        }
 
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(controller.get().window != null)
         controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun runtimeAvailabilityFallsBackToNotConfiguredWhenFirebaseResourcesAreAbsent() {
+        val appContext: Context = ApplicationProvider.getApplicationContext<ExpenseTrackerApplication>()
+        val existingApps = FirebaseApp.getApps(appContext).toList()
+        val savedDefaultOptions = existingApps
+            .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+            ?.options
+        existingApps.forEach { it.delete() }
+
+        val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val baseResources = appContext.resources
+            @Suppress("DEPRECATION")
+            val firebaseFreeResources = object : Resources(
+                baseResources.assets,
+                baseResources.displayMetrics,
+                baseResources.configuration
+            ) {
+                override fun getIdentifier(name: String?, defType: String?, defPackage: String?): Int {
+                    if (defType == "string" && name in FIREBASE_CONFIG_STRING_KEYS) {
+                        return 0
+                    }
+                    return baseResources.getIdentifier(name, defType, defPackage)
+                }
+            }
+            val isolatedContext = object : ContextWrapper(appContext) {
+                override fun getResources(): Resources = firebaseFreeResources
+                override fun getApplicationContext(): Context = this
+            }
+
+            val availability = AndroidFirebaseRuntimeAvailability(isolatedContext)
+            assertEquals(
+                FirebaseConfigurationStatus.Unconfigured(CloudAvailabilityUnavailableReason.NOT_CONFIGURED),
+                availability.checkStatus()
+            )
+
+            val repository = FirebaseAuthRepository(
+                runtimeAvailability = availability,
+                authGateway = InMemoryFakeAuthGateway(),
+                googleCredentialCleaner = object : GoogleCredentialCleaner {
+                    override suspend fun clearCredentialState() = Unit
+                },
+                observerScope = observerScope
+            )
+            assertEquals(
+                AuthSessionState.Unavailable(CloudAvailabilityUnavailableReason.NOT_CONFIGURED),
+                repository.sessionState.value
+            )
+        } finally {
+            observerScope.cancel()
+            if (savedDefaultOptions != null && FirebaseApp.getApps(appContext).isEmpty()) {
+                FirebaseApp.initializeApp(appContext, savedDefaultOptions)
+            }
+        }
     }
 
     @Test
@@ -304,5 +387,17 @@ class AuthLocalDataPreservationTest {
         override fun signOut() {
             userState.value = null
         }
+    }
+
+    private companion object {
+        val FIREBASE_CONFIG_STRING_KEYS = setOf(
+            "google_app_id",
+            "default_web_client_id",
+            "google_api_key",
+            "gcm_defaultSenderId",
+            "project_id",
+            "google_storage_bucket",
+            "google_crash_reporting_api_key"
+        )
     }
 }
